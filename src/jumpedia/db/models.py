@@ -163,8 +163,8 @@ class MemberModel(BaseModel):
 class ApiKeyModel(BaseModel):
     __tablename__ = "api_key"
 
-    member_id: Mapped[MemberID] = mapped_column(
-        Integer, ForeignKey(MemberModel.member_id, ondelete="CASCADE"), primary_key=True
+    user_id: Mapped[MemberID] = mapped_column(
+        Integer, ForeignKey(UserModel.user_id, ondelete="CASCADE"), primary_key=True
     )
 
     # Theoretically possible to collide. Probabilistically impossible though.

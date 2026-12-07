@@ -9,7 +9,6 @@ from jumpedia.domain.errors.business import (
     AliasesDidNotChange,
     AliasesNotUnique,
     AnyBusinessErrorT,
-    PasteApiUnreachable,
     AttributeMentionedMoreThanOnce,
     AttributeNotMentioned,
     CannotChangeOwnRank,
@@ -26,9 +25,7 @@ from jumpedia.domain.errors.business import (
     FileNotUtf8,
     FileTooBig,
     InvalidSlotForSlotType,
-    MemberAlreadyHasApiKey,
     MemberAlreadyHasTask,
-    MemberDoesNotHaveApiKey,
     MemberDoesNotHaveTask,
     NewCollectionUnfittingForExistingFieldSlots,
     NewNameEqualToCurrent,
@@ -42,6 +39,7 @@ from jumpedia.domain.errors.business import (
     NotInServer,
     NotUniqueSlots,
     NotUniqueValuesAndAliasesAcrossCollection,
+    PasteApiUnreachable,
     ServerAlreadyConnectedToACommunity,
     ServerAlreadyLinked,
     SlotCountConfigLimitExceeded,
@@ -52,7 +50,9 @@ from jumpedia.domain.errors.business import (
     SynsNotUnique,
     TasksDoNotMatchMinOrMaxSlotCountCriteria,
     UnknownCommand,
+    UserAlreadyHasApiKey,
     UserAlreadyHasRank,
+    UserDoesNotHaveApiKey,
 )
 from jumpedia.domain.value_objects.file_line import FileLine
 from jumpedia.infrastructure import paste
@@ -505,19 +505,19 @@ async def handle_domain_error(
 
             await messages.error(interaction, t"File Line Counts Differ", body)
 
-        case MemberAlreadyHasApiKey():
+        case UserAlreadyHasApiKey():
             await messages.error(
                 interaction,
                 t"{F.format(Concept.MEMBER)} Already Has {F.format(Concept.API_KEY)}",
-                t"The {F.full_mention(e.member)} already has an {F.format(Concept.API_KEY)}, which cannot be shown again!\n"
+                t"The {F.full_mention(e.user)} already has an {F.format(Concept.API_KEY)}, which cannot be shown again!\n"
                 + t"If it got lost, nuke it and create a new one.",
             )
 
-        case MemberDoesNotHaveApiKey():
+        case UserDoesNotHaveApiKey():
             await messages.error(
                 interaction,
                 t"{F.format(Concept.MEMBER)} Does Not Have {F.format(Concept.API_KEY)}",
-                t"The {F.full_mention(e.member)} does not have an {F.format(Concept.API_KEY)}!",
+                t"The {F.full_mention(e.user)} does not have an {F.format(Concept.API_KEY)}!",
             )
 
         case _:

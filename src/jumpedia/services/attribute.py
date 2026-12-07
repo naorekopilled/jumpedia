@@ -50,7 +50,7 @@ lazy from jumpedia.repositories.field_slot import FieldSlotRepository
 from jumpedia.repositories.task import TaskRepository
 
 lazy from jumpedia.services.community import CommunityAccessService
-lazy from jumpedia.services.contexts import DiscordInteractionContext
+lazy from jumpedia.services.contexts import DiscordServiceContext
 from jumpedia.services.dtos.attribute import (
     AttributeInfo,
     AttributeSummary,
@@ -68,22 +68,26 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True, eq=False)
-class AttributeService:
+class AttributeService[
+    CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+    ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+]:
     _attribute_repository: AttributeRepository
     _collection_entry_repository: CollectionEntryRepository
     _field_slot_repository: FieldSlotRepository
     _task_repository: TaskRepository
 
-    _attribute_access_service: AttributeAccessService
+    _attribute_access_service: AttributeAccessService[CommunityDefaultT, ListDefaultT]
     _collection_build_service: CollectionBuildService
     _edit_mode_service: EditModeService
-    _list_access_service: ListAccessService
+    _list_access_service: ListAccessService[CommunityDefaultT, ListDefaultT]
     _permission_service: PermissionService
     _strs_service: StrsService
 
     def create[T: TaskAttributeTypeT | UserAttributeTypeT](
         self,
         name: AttributeSynStr,
+        community_name: CommunityNameStr | CommunityDefaultT,
         list_name: ListNameStr,
         type: T,
         field_config: AttributeFieldConfig,
@@ -91,7 +95,7 @@ class AttributeService:
         collection: AbstractCollectionT,
     ) -> AttributeEntity[T]:
         community, lst = self._list_access_service.get_convenient(
-            CTX_DEFAULT, list_name
+            community_name, list_name
         )
 
         self._permission_service.ensure_community_rank(CommunityRank.ADMINISTRATOR)
@@ -146,10 +150,11 @@ class AttributeService:
         self,
         current_name: AttributeSynStr,
         new_name: AttributeSynStr,
+        community_name: CommunityNameStr | CommunityDefaultT,
         list_name: ListNameStr,
     ) -> AttributeSynStr:
         _, lst, attr = self._attribute_access_service.get_convenient(
-            CTX_DEFAULT, list_name, current_name, True
+            community_name, list_name, current_name, True
         )
 
         self._permission_service.ensure_community_rank(CommunityRank.ADMINISTRATOR)
@@ -180,11 +185,12 @@ class AttributeService:
         self,
         name: AttributeSynStr,
         new_aliases: tuple[AttributeSynStr, ...],
+        community_name: CommunityNameStr | CommunityDefaultT,
         list_name: ListNameStr,
         edit_mode: AliasEditMode,
     ) -> AttributeEntity:
         community, lst, attr = self._attribute_access_service.get_convenient(
-            CTX_DEFAULT, list_name, name, True
+            community_name, list_name, name, True
         )
 
         self._permission_service.ensure_community_rank(CommunityRank.ADMINISTRATOR)
@@ -242,6 +248,7 @@ class AttributeService:
     def edit_min_and_max_slot_count(
         self,
         name: AttributeSynStr,
+        community_name: CommunityNameStr | CommunityDefaultT,
         list_name: ListNameStr,
         min_slot_count: int,
         max_slot_count: int,
@@ -249,7 +256,7 @@ class AttributeService:
         logger.info(f"--- {self.edit_min_and_max_slot_count.__qualname__} ---")
 
         community, lst, attr = self._attribute_access_service.get_convenient(
-            CTX_DEFAULT, list_name, name, True
+            community_name, list_name, name, True
         )
 
         self._permission_service.ensure_community_rank(CommunityRank.ADMINISTRATOR)
@@ -333,9 +340,12 @@ class AttributeService:
         )
 
     def edit_position_order(
-        self, attribute_names: tuple[AttributeSynStr, ...], list_name: ListNameStr
+        self,
+        attribute_names: tuple[AttributeSynStr, ...],
+        community_name: CommunityNameStr | CommunityDefaultT,
+        list_name: ListNameStr,
     ) -> ListEntity:
-        _, lst = self._list_access_service.get_convenient(CTX_DEFAULT, list_name)
+        _, lst = self._list_access_service.get_convenient(community_name, list_name)
 
         self._permission_service.ensure_community_rank(CommunityRank.ADMINISTRATOR)
 
@@ -372,12 +382,13 @@ class AttributeService:
     def edit_collection(
         self,
         name: AttributeSynStr,
+        community_name: CommunityNameStr | CommunityDefaultT,
         list_name: ListNameStr,
         new_collection: AbstractCollectionT,
         edit_mode: CollectionEditMode,
     ) -> AttributeEntity:
         community, lst, attr = self._attribute_access_service.get_convenient(
-            CTX_DEFAULT, list_name, name, True
+            community_name, list_name, name, True
         )
 
         self._permission_service.ensure_community_rank(CommunityRank.ADMINISTRATOR)
@@ -524,15 +535,21 @@ class AttributeService:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
-class AttributePrepareService:
-    _attribute_access_service: AttributeAccessService
+class AttributePrepareService[CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
+    _attribute_access_service: (
+        AttributeAccessService[CommunityDefaultT, CTX_DEFAULT]
+        | AttributeAccessService[CommunityDefaultT, t.Never]
+    )
     _permission_service: PermissionService
 
     def delete(
-        self, name: AttributeSynStr, list_name: ListNameStr
+        self,
+        name: AttributeSynStr,
+        community_name: CommunityNameStr | CommunityDefaultT,
+        list_name: ListNameStr,
     ) -> tuple[PreparedDeleteAttribute, ListEntity, AttributeEntity]:
         _, lst, attr = self._attribute_access_service.get_convenient(
-            CTX_DEFAULT, list_name, name, True
+            community_name, list_name, name, True
         )
 
         self._permission_service.ensure_community_rank(CommunityRank.ADMINISTRATOR)
@@ -548,19 +565,25 @@ class AttributePrepareService:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
-class AttributeQueryService[ListDefaultT: (CTX_DEFAULT | t.Never) = t.Never]:
+class AttributeQueryService[
+    CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+    ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+]:
     _attribute_repository: AttributeRepository
     _collection_entry_repository: CollectionEntryRepository
 
-    _attribute_access_service: AttributeAccessService
-    _list_access_service: ListAccessService[ListDefaultT]
+    _attribute_access_service: AttributeAccessService[CommunityDefaultT, ListDefaultT]
+    _list_access_service: ListAccessService[CommunityDefaultT, ListDefaultT]
     _member_access_service: MemberAccessService
 
     def get_info(
-        self, syn: AttributeSynStr, list_name: ListNameStr | CTX_DEFAULT
+        self,
+        syn: AttributeSynStr,
+        community_name: CommunityNameStr | CommunityDefaultT,
+        list_name: ListNameStr | ListDefaultT,
     ) -> AttributeInfo:
         _, lst, attr = self._attribute_access_service.get_convenient(
-            CTX_DEFAULT, list_name, syn, False
+            community_name, list_name, syn, False
         )
 
         aliases = self._attribute_repository.get_aliases_by_attribute_id(
@@ -574,9 +597,10 @@ class AttributeQueryService[ListDefaultT: (CTX_DEFAULT | t.Never) = t.Never]:
 
     def get_summaries(
         self,
-        list_name: ListNameStr | CTX_DEFAULT,
+        community_name: CommunityNameStr | CommunityDefaultT,
+        list_name: ListNameStr | ListDefaultT,
     ) -> tuple[AttributeSummary, ...]:
-        _, lst = self._list_access_service.get_convenient(CTX_DEFAULT, list_name)
+        _, lst = self._list_access_service.get_convenient(community_name, list_name)
 
         ATTRIBUTE_TYPES: t.Final = AttributeType.ALL
         ATTRIBUTE_KINDS: t.Final = AttributeKind.ALL
@@ -612,10 +636,13 @@ class AttributeQueryService[ListDefaultT: (CTX_DEFAULT | t.Never) = t.Never]:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
-class AttributeAccessService[ListDefaultT: (CTX_DEFAULT | t.Never) = t.Never]:
+class AttributeAccessService[
+    CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+    ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+]:
     _repository: AttributeRepository
 
-    _list_access_service: ListAccessService[ListDefaultT]
+    _list_access_service: ListAccessService[CommunityDefaultT, ListDefaultT]
 
     def get_by_list_and_name_or_raise(
         self, lst: ListEntity, name: AttributeSynStr
@@ -641,8 +668,8 @@ class AttributeAccessService[ListDefaultT: (CTX_DEFAULT | t.Never) = t.Never]:
 
     def get_convenient(
         self,
-        community_name: CommunityNameStr | CTX_DEFAULT,
-        list_name: ListNameStr | CTX_DEFAULT,
+        community_name: CommunityNameStr | CommunityDefaultT,
+        list_name: ListNameStr | ListDefaultT,
         attribute_syn: AttributeSynStr,
         attribute_only_by_name: bool,
     ) -> tuple[CommunityEntity, ListEntity, AttributeEntity]:

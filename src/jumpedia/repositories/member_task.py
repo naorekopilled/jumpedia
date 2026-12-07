@@ -127,9 +127,8 @@ class MemberTaskRepository(BaseRepository):
         member_id: MemberID,
     ) -> frozendict[MemberTaskID, MemberEntity]:
         stmt = (
-            select(MemberTaskModel, MemberModel, UserModel)
+            select(MemberTaskModel, MemberModel)
             .join(MemberModel, MemberTaskModel.given_by == MemberModel.member_id)
-            .join(UserModel, MemberModel.user_id == UserModel.user_id)
             .where(
                 MemberTaskModel.member_id == member_id,
                 MemberTaskModel.list_id == list_id,
@@ -139,7 +138,7 @@ class MemberTaskRepository(BaseRepository):
         return frozendict(
             (
                 member_task.member_task_id,
-                member_model_to_entity(member, user_model_to_entity(user)),
+                member_model_to_entity(member),
             )
-            for member_task, member, user in self._session.execute(stmt).tuples()
+            for member_task, member in self._session.execute(stmt).tuples()
         )

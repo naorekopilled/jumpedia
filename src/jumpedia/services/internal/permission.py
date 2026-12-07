@@ -13,7 +13,10 @@ from jumpedia.domain.errors.business import (
     NotInServer,
     UserAlreadyHasRank,
 )
-from jumpedia.services.contexts import AnyInteractionContextT, DiscordInteractionContext
+from jumpedia.domain.sentinels.default import CTX_DEFAULT
+from jumpedia.domain.typing.user import UserID
+from jumpedia.domain.value_objects.community import CommunityNameStr
+from jumpedia.services.contexts import DiscordServiceContext, UserMemberServiceContextT
 from jumpedia.services.dtos.user import BasicUserData
 
 # --- Do not dare touching this. You will be banned. --- #
@@ -22,31 +25,30 @@ JONIKAUF_ID: t.Final[int] = 679564566769827841
 
 @dataclass(frozen=True, slots=True, eq=False)
 class PermissionService:
-    _ctx: AnyInteractionContextT
+    def ensure_meta_rank(self, user: UserEntity, required: MetaRank) -> None:
+        if user.meta_rank < required:
+            raise NotAllowed(user.meta_rank, required)
 
-    def ensure_meta_rank(self, required: MetaRank, user: UserEntity | None) -> None:
-        user = user or self._ctx.user()
-        meta_rank = user.meta_rank
-
-        if meta_rank < required:
-            raise NotAllowed(meta_rank, required)
-
-    def ensure_community_rank(self, required_community_rank: CommunityRank) -> None:
+    def ensure_community_rank(
+        self,
+        user: UserEntity,
+        member: MemberEntity,
+        required_community_rank: CommunityRank,
+    ) -> None:
         if (
-            self._ctx.user().meta_rank < MetaRank.ADMINISTRATOR
-            and (community_rank := self._ctx.member().community_rank)
-            < required_community_rank
+            user.meta_rank < MetaRank.ADMINISTRATOR
+            and member.community_rank < required_community_rank
         ):
-            raise NotAllowed(community_rank, required_community_rank)
+            raise NotAllowed(member.community_rank, required_community_rank)
 
-    def ensure_actor_can_act_for_other_members(self) -> None:
-        self.ensure_community_rank(CommunityRank.MODERATOR)
+    def ensure_actor_can_act_for_other_members(
+        self, user: UserEntity, member: MemberEntity
+    ) -> None:
+        self.ensure_community_rank(user, member, CommunityRank.MODERATOR)
 
     def ensure_user_can_set_meta_rank_for_target_user(
-        self, *, target_user: UserEntity, meta_rank: MetaRank
+        self, *, actor_user: UserEntity, target_user: UserEntity, meta_rank: MetaRank
     ) -> None:
-        actor_user = self._ctx.user()
-
         # This is so Joni can give himself the Owner Rank.
         # This is the only exception EVER, but really nice to have for development.
         if target_user.user_id == JONIKAUF_ID and actor_user.user_id == JONIKAUF_ID:
@@ -71,15 +73,13 @@ class PermissionService:
     def ensure_actor_member_can_set_community_rank_for_target_member(
         self,
         *,
+        actor_user: UserEntity,
+        actor_member: MemberEntity,
         target_member: MemberEntity,
         community_rank: CommunityRank,
     ) -> None:
-        actor_member = self._ctx.member()
-
         if actor_member == target_member:
             raise CannotChangeOwnRank()
-
-        actor_user = self._ctx.user()
 
         # Meta Admins are more powerful
         if actor_user.meta_rank < MetaRank.ADMINISTRATOR:
@@ -97,8 +97,9 @@ class PermissionService:
             raise UserAlreadyHasRank(Concept.MEMBER)
 
 
+@dataclass(frozen=True, slots=True, eq=False)
 class ServerPermissionService:
-    _ctx: DiscordInteractionContext
+    _ctx: DiscordServiceContext
 
     def ensure_server_rank(self, *, required_server_rank: ServerRank) -> None:
         server_rank = self._ctx._server_rank

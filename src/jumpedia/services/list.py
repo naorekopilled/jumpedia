@@ -14,6 +14,7 @@ from jumpedia.domain.errors.business import (
     SynAlreadyTaken,
 )
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
+from jumpedia.domain.sentinels.programming_error import PROGRAMMING_ERROR
 from jumpedia.domain.value_objects.attribute import KindedAttributeDefaultProperties
 from jumpedia.domain.value_objects.community import CommunityNameStr
 from jumpedia.domain.value_objects.list import ListNameStr
@@ -25,20 +26,28 @@ from jumpedia.repositories.dtos.list import ListInsert
 lazy from jumpedia.repositories.list import ListRepository
 lazy from jumpedia.repositories.task import TaskRepository
 lazy from jumpedia.services.community import CommunityAccessService
-from jumpedia.services.contexts import AnyInteractionContextT
+from jumpedia.services.contexts import (
+    AnyServiceContextT,
+    ApiServiceContext,
+    DiscordServiceContext,
+)
+
 lazy from jumpedia.services.dtos.list import ListInfo, ListSummary, PreparedDeleteList
 lazy from jumpedia.services.internal.permission import PermissionService
 lazy from jumpedia.services.member import MemberAccessService
 
 
 @dataclass(frozen=True, slots=True, eq=False)
-class ListService:
-    _ctx: AnyInteractionContextT
+class ListService[
+    CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+    ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+]:
+    _ctx: AnyServiceContextT
 
     _attribute_repository: AttributeRepository
     _list_repository: ListRepository
 
-    _list_access_service: ListAccessService
+    _list_access_service: ListAccessService[CommunityDefaultT, ListDefaultT]
     _permission_service: PermissionService
 
     def create(self, name: ListNameStr) -> ListEntity:
@@ -79,9 +88,12 @@ class ListService:
         self._list_repository.delete(prepared.list_id)
 
     def edit_name(
-        self, current_name: ListNameStr, new_name: ListNameStr
+        self,
+        community_name: CommunityNameStr | CommunityDefaultT,
+        current_name: ListNameStr,
+        new_name: ListNameStr,
     ) -> ListNameStr:
-        _, lst = self._list_access_service.get_convenient(CTX_DEFAULT, current_name)
+        _, lst = self._list_access_service.get_convenient(community_name, current_name)
 
         self._permission_service.ensure_community_rank(CommunityRank.ADMINISTRATOR)
 
@@ -98,14 +110,17 @@ class ListService:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
-class ListPrepareService:
-    _list_access_service: ListAccessService
+class ListPrepareService[CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
+    _list_access_service: (
+        ListAccessService[CommunityDefaultT, CTX_DEFAULT]
+        | ListAccessService[CommunityDefaultT, t.Never]
+    )
     _permission_service: PermissionService
 
     def delete(
-        self, name: ListNameStr
+        self, community_name: CommunityNameStr | CommunityDefaultT, name: ListNameStr
     ) -> tuple[PreparedDeleteList, CommunityEntity, ListEntity]:
-        community, lst = self._list_access_service.get_convenient(CTX_DEFAULT, name)
+        community, lst = self._list_access_service.get_convenient(community_name, name)
 
         self._permission_service.ensure_community_rank(CommunityRank.ADMINISTRATOR)
 
@@ -113,16 +128,21 @@ class ListPrepareService:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
-class ListQueryService:
+class ListQueryService[CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
     _attribute_repository: AttributeRepository
     _list_repository: ListRepository
     _task_repository: TaskRepository
 
-    _community_access_service: CommunityAccessService
-    _list_access_service: ListAccessService
+    _community_access_service: CommunityAccessService[CommunityDefaultT]
+    _list_access_service: (
+        ListAccessService[CommunityDefaultT, CTX_DEFAULT]
+        | ListAccessService[CommunityDefaultT, t.Never]
+    )
 
-    def get_info(self, name: ListNameStr) -> ListInfo:
-        community, lst = self._list_access_service.get_convenient(CTX_DEFAULT, name)
+    def get_info(
+        self, community_name: CommunityNameStr | CommunityDefaultT, name: ListNameStr
+    ) -> ListInfo:
+        community, lst = self._list_access_service.get_convenient(community_name, name)
 
         attributes = self._attribute_repository.get_all_by_list_id_ordered_by_position(
             lst.list_id, AttributeType.ALL, AttributeKind.ALL
@@ -137,8 +157,10 @@ class ListQueryService:
             is_default_selected_list=is_default,
         )
 
-    def get_summaries(self) -> tuple[ListSummary, ...]:
-        community = self._community_access_service.get_convenient(CTX_DEFAULT)
+    def get_summaries(
+        self, community_name: CommunityNameStr | CommunityDefaultT
+    ) -> tuple[ListSummary, ...]:
+        community = self._community_access_service.get_convenient(community_name)
 
         lists = self._list_repository.get_all_by_community(community.community_id)
 
@@ -166,15 +188,18 @@ class ListQueryService:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
-class ListAccessService[ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
+class ListAccessService[
+    CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+    ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+]:
     # The TypeVar allows to easily differenciate statically if we allow for a default
     # list or if it must always be explicitly stated.
 
-    _ctx: AnyInteractionContextT
+    _ctx: AnyServiceContextT
 
     _list_repository: ListRepository
 
-    _community_access_service: CommunityAccessService
+    _community_access_service: CommunityAccessService[CommunityDefaultT]
 
     def get_by_community_and_name_or_raise(
         self, community: CommunityEntity, name: ListNameStr
@@ -190,7 +215,7 @@ class ListAccessService[ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
 
     def get_convenient(
         self,
-        community_name: CommunityNameStr | CTX_DEFAULT,
+        community_name: CommunityNameStr | CommunityDefaultT,
         list_name: ListNameStr | ListDefaultT,
     ) -> tuple[CommunityEntity, ListEntity]:
         community = self._community_access_service.get_convenient(community_name)
@@ -198,6 +223,7 @@ class ListAccessService[ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
         lst: ListEntity
 
         if list_name is CTX_DEFAULT:
+            assert not isinstance(self._ctx, ApiServiceContext)
             lst = self._ctx.priority_list()
         else:
             lst = self.get_by_community_and_name_or_raise(community, list_name)
@@ -205,34 +231,36 @@ class ListAccessService[ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
         return (community, lst)
 
     def get_convenient_many(
-        self, list_names: t.Collection[ListNameStr | CTX_DEFAULT]
-    ) -> tuple[CommunityEntity, dict[ListNameStr | CTX_DEFAULT, ListEntity]]:
+        self, list_names: t.Collection[ListNameStr | ListDefaultT]
+    ) -> tuple[CommunityEntity, dict[ListNameStr | ListDefaultT, ListEntity]]:
         """Every named list in one query. A name without a list is left out, so the
         line naming it can fail with `get_named_or_raise`.
         """
 
-        res: dict[ListNameStr | CTX_DEFAULT, ListEntity] = {}
+        res: dict[ListNameStr | ListDefaultT, ListEntity] = {}
 
         if CTX_DEFAULT in list_names:
-            res[CTX_DEFAULT] = self._ctx.priority_list()
+            res[CTX_DEFAULT] = self._ctx.priority_list()  # type: ignore
 
-        res.update(
-            self._list_repository.get_by_community_and_names(
-                self._ctx.community().community_id,
-                tuple(name for name in list_names if name is not CTX_DEFAULT),
-            )
+        list_name_to_entity = self._list_repository.get_by_community_and_names(
+            self._ctx.community().community_id,
+            tuple(name for name in list_names if name is not CTX_DEFAULT),
         )
+
+        res.update(list_name_to_entity.items())
 
         return (self._ctx.community(), res)
 
     def get_named_or_raise(
         self,
-        lists: t.Mapping[ListNameStr | CTX_DEFAULT, ListEntity],
-        list_name: ListNameStr | CTX_DEFAULT,
+        lists: t.Mapping[ListNameStr | ListDefaultT, ListEntity],
+        list_name: ListNameStr | ListDefaultT,
     ) -> ListEntity:
         lst = lists.get(list_name)
 
         if lst is None:
+            assert list_name is not CTX_DEFAULT
+
             raise NotFoundByName(Concept.LIST, list_name)
 
         return lst

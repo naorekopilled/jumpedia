@@ -67,7 +67,7 @@ class HelpDiscordInterface(BaseDiscordInterface, command_group_name="help"):
     @app_commands.command()
     @app_commands.autocomplete(command=command_autocomplete)
     @ctx.with_context()
-    async def command(self, ctx: ctx.CommandContext, command: str) -> None:
+    async def command(self, ctx: ctx.DiscordInterfaceContext, command: str) -> None:
         cmd = Str(command.lower())
 
         del command

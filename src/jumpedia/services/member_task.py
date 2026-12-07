@@ -16,6 +16,7 @@ from jumpedia.domain.errors.business import (
     SynsNotUnique,
 )
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
+from jumpedia.domain.sentinels.programming_error import PROGRAMMING_ERROR
 from jumpedia.domain.typing.attribute import (
     AnyAttributeTypeT,
     SlotTypeT,
@@ -45,7 +46,7 @@ from jumpedia.repositories.dtos.member_task import MemberTaskInsert
 lazy from jumpedia.repositories.member_field_slot import MemberFieldSlotRepository
 lazy from jumpedia.repositories.member_task import MemberTaskRepository
 lazy from jumpedia.repositories.task import TaskRepository
-from jumpedia.services.contexts import AnyInteractionContextT
+from jumpedia.services.contexts import AnyServiceContextT
 from jumpedia.services.dtos.bulk import BulkLine
 from jumpedia.services.dtos.member import MemberData
 from jumpedia.services.dtos.member_task import (
@@ -67,8 +68,11 @@ lazy from jumpedia.services.task import TaskAccessService
 
 
 @dataclass(frozen=True, slots=True, eq=False)
-class MemberTaskService[ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
-    _ctx: AnyInteractionContextT
+class MemberTaskService[
+    CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+    ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+]:
+    _ctx: AnyServiceContextT
 
     _attribute_repository: AttributeRepository
     _collection_entry_repository: CollectionEntryRepository
@@ -77,17 +81,18 @@ class MemberTaskService[ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
 
     _field_mapping_build_service: FieldMappingBuildService
     _member_access_service: MemberAccessService
-    _task_access_service: TaskAccessService[ListDefaultT]
+    _task_access_service: TaskAccessService[CommunityDefaultT, ListDefaultT]
 
     def give_to_user(
         self,
         syn: FieldSlotStr,
+        community_name: CommunityNameStr | CommunityDefaultT,
         list_name: ListNameStr | ListDefaultT,
         user_field_mapping: RawFieldMappingT,
         target_user: BasicUserData | CTX_DEFAULT,
     ) -> tuple[MemberEntity, TaskEntity]:
         _, lst, task = self._task_access_service.get_convenient(
-            CTX_DEFAULT, list_name, syn, False
+            community_name, list_name, syn, False
         )
 
         target_member = self._member_access_service.get_target_member_if_actor_member_is_permitted_to_act_for_others(
@@ -151,11 +156,12 @@ class MemberTaskService[ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
     def take_from_user(
         self,
         task_syn: FieldSlotStr,
+        community_name: CommunityNameStr | CommunityDefaultT,
         list_name: ListNameStr | ListDefaultT,
         target_user: BasicUserData | CTX_DEFAULT,
     ) -> tuple[MemberEntity, TaskEntity]:
         _, _, task = self._task_access_service.get_convenient(
-            CTX_DEFAULT, list_name, task_syn, False
+            community_name, list_name, task_syn, False
         )
 
         target_member = self._member_access_service.get_target_member_if_actor_member_is_permitted_to_act_for_others(
@@ -181,10 +187,11 @@ class MemberTaskService[ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
         edit_mode: FieldMappingEditMode,
         target_user: BasicUserData | CTX_DEFAULT,
         task_syn: FieldSlotStr,
+        community_name: CommunityNameStr | CommunityDefaultT,
         list_name: ListNameStr | ListDefaultT,
     ) -> tuple[MemberEntity, TaskEntity]:
         _, lst, task = self._task_access_service.get_convenient(
-            CTX_DEFAULT, list_name, task_syn, False
+            community_name, list_name, task_syn, False
         )
 
         target_member = self._member_access_service.get_target_member_if_actor_member_is_permitted_to_act_for_others(
@@ -288,8 +295,8 @@ class MemberTaskService[ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
-class MemberTaskPrepareService:
-    _ctx: AnyInteractionContextT
+class MemberTaskPrepareService[ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
+    _ctx: AnyServiceContextT
 
     _attribute_repository: AttributeRepository
     _collection_entry_repository: CollectionEntryRepository
@@ -298,9 +305,12 @@ class MemberTaskPrepareService:
     _task_repository: TaskRepository
 
     _field_mapping_build_service: FieldMappingBuildService
-    _list_access_service: ListAccessService
+    _list_access_service: (
+        ListAccessService[CTX_DEFAULT, ListDefaultT]
+        | ListAccessService[t.Never, ListDefaultT]
+    )
     _member_access_service: MemberAccessService
-    _task_access_service: TaskAccessService
+    _task_access_service: TaskAccessService[ListDefaultT]
 
     # --- Bulk --- #
     # Every line is verified before the confirmation, so it is never asked for files
@@ -312,7 +322,7 @@ class MemberTaskPrepareService:
         self,
         target_user: BasicUserData | CTX_DEFAULT,
         lines: t.Sequence[
-            BulkLine[FieldSlotStr, RawFieldMappingT, ListNameStr | CTX_DEFAULT]
+            BulkLine[FieldSlotStr, RawFieldMappingT, ListNameStr | ListDefaultT]
         ],
     ) -> tuple[PreparedBulkGiveTasks, MemberEntity]:
         ATTRIBUTE_TYPES: t.Final = AttributeType.USER.as_set()
@@ -380,7 +390,7 @@ class MemberTaskPrepareService:
     def bulk_take_from_user(
         self,
         target_user: BasicUserData | CTX_DEFAULT,
-        lines: t.Sequence[BulkLine[FieldSlotStr, ListNameStr | CTX_DEFAULT]],
+        lines: t.Sequence[BulkLine[FieldSlotStr, ListNameStr | ListDefaultT]],
     ) -> tuple[PreparedBulkTakeTasks, MemberEntity]:
         # --- Get Data --- #
         target_member, lists, list_ids = self._get_lists(
@@ -432,7 +442,7 @@ class MemberTaskPrepareService:
         edit_mode: FieldMappingEditMode,
         target_user: BasicUserData | CTX_DEFAULT,
         lines: t.Sequence[
-            BulkLine[FieldSlotStr, RawFieldMappingT, ListNameStr | CTX_DEFAULT]
+            BulkLine[FieldSlotStr, RawFieldMappingT, ListNameStr | ListDefaultT]
         ],
     ) -> tuple[PreparedBulkEditMemberFieldMappings, MemberEntity]:
         ATTRIBUTE_TYPES: t.Final = AttributeType.USER.as_set()
@@ -516,11 +526,11 @@ class MemberTaskPrepareService:
 
     def _get_lists(
         self,
-        list_names: t.Collection[ListNameStr | CTX_DEFAULT],
+        list_names: t.Collection[ListNameStr | ListDefaultT],
         target_user: BasicUserData | CTX_DEFAULT,
     ) -> tuple[
         MemberEntity,
-        dict[ListNameStr | CTX_DEFAULT, ListEntity],
+        dict[ListNameStr | ListDefaultT, ListEntity],
         set[ListID],
     ]:
         """Every list named in the files, the member using the command and the member
@@ -541,16 +551,22 @@ class MemberTaskPrepareService:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
-class MemberTaskQueryService[ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
-    _field_mapping_service: FieldMappingService[ListDefaultT]
+class MemberTaskQueryService[
+    CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+    ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+]:
+    _field_mapping_service: FieldMappingService[CommunityDefaultT, ListDefaultT]
 
     def get_info(
         self,
         syn: FieldSlotStr,
         target_user: BasicUserData | CTX_DEFAULT,
+        community_name: CommunityNameStr | CommunityDefaultT,
         list_name: ListNameStr | ListDefaultT,
     ) -> MemberTaskInfo:
-        return self._field_mapping_service.get_info(syn, list_name, target_user)
+        return self._field_mapping_service.get_info(
+            syn, community_name, list_name, target_user
+        )
 
     def get_summaries(
         self,
@@ -558,13 +574,14 @@ class MemberTaskQueryService[ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
         sort: t.Sequence[tuple[AttributeSynStr, bool]],
         yield_: t.Sequence[AttributeSynStr],
         target_user: BasicUserData | CTX_DEFAULT,
-        list_name: ListNameStr | CTX_DEFAULT,
+        community_name: CommunityNameStr | CommunityDefaultT,
+        list_name: ListNameStr | ListDefaultT,
     ) -> frozendict[
         AttributeEntity[AnyAttributeTypeT],
         tuple[tuple[SlotTypeT, ...], ...],
     ]:
         return self._field_mapping_service.get_summaries(
-            filter, sort, yield_, list_name, target_user, False
+            filter, sort, yield_, community_name, list_name, target_user, False
         )
 
     def get_summaries_missing(
@@ -573,19 +590,20 @@ class MemberTaskQueryService[ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
         sort: t.Sequence[tuple[AttributeSynStr, bool]],
         yield_: t.Sequence[AttributeSynStr],
         target_user: BasicUserData | CTX_DEFAULT,
-        list_name: ListNameStr | CTX_DEFAULT,
+        community_name: CommunityNameStr | CommunityDefaultT,
+        list_name: ListNameStr | ListDefaultT,
     ) -> frozendict[
         AttributeEntity[TaskAttributeTypeT],
         tuple[tuple[SlotTypeT, ...], ...],
     ]:
         return self._field_mapping_service.get_summaries(
-            filter, sort, yield_, list_name, target_user, True
+            filter, sort, yield_, community_name, list_name, target_user, True
         )
 
 
 @dataclass(frozen=True, slots=True, eq=False)
 class MemberTaskAccessService:
-    _ctx: AnyInteractionContextT
+    _ctx: AnyServiceContextT
 
     _member_task_repository: MemberTaskRepository
 

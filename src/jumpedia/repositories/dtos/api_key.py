@@ -1,9 +1,9 @@
 from dataclasses import dataclass
 
-from jumpedia.domain.typing.member import MemberID
+from jumpedia.domain.typing.user import UserID
 
 
 @dataclass(frozen=True, slots=True)
 class ApiKeyInsert:
-    member_id: MemberID
+    user_id: UserID
     key_hash: bytes

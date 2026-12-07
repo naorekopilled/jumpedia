@@ -30,7 +30,7 @@ class UserDiscordInterface(
     @edit_group.command(name="meta_rank")
     @ctx.with_context()
     async def edit_meta_rank(
-        self, ctx: ctx.CommandContext, user: discord.User, rank: MetaRanksEnum
+        self, ctx: ctx.DiscordInterfaceContext, user: discord.User, rank: MetaRanksEnum
     ) -> None:
         new_rank = MetaRank(rank.value)
 
@@ -58,7 +58,10 @@ class UserDiscordInterface(
     @edit_group.command(name="community_rank")
     @ctx.with_context()
     async def edit_community_rank(
-        self, ctx: ctx.CommandContext, user: discord.User, rank: CommunityRanksEnum
+        self,
+        ctx: ctx.DiscordInterfaceContext,
+        user: discord.User,
+        rank: CommunityRanksEnum,
     ) -> None:
         new_rank = CommunityRank(rank.value)
 
@@ -79,7 +82,7 @@ class UserDiscordInterface(
     @app_commands.command()
     @ctx.with_context()
     async def info(
-        self, ctx: ctx.CommandContext, user: discord.User | None = None
+        self, ctx: ctx.DiscordInterfaceContext, user: discord.User | None = None
     ) -> None:
         info = ctx.services.member_query.get_user_and_member_info(
             user_ref.user_data(user),
@@ -139,7 +142,7 @@ class UserDiscordInterface(
     @ctx.with_context()
     async def edit_selected_list(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         list_name: str | None = None,
         user: discord.User | None = None,
     ) -> None:

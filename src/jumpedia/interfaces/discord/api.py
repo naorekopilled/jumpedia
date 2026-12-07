@@ -20,7 +20,7 @@ class ApiDiscordInterface(
     @key_group.command(name="create")
     @ctx.with_context(ephemeral=True)
     async def key_create(
-        self, ctx: ctx.CommandContext, community_name: str, user: discord.User
+        self, ctx: ctx.DiscordInterfaceContext, community_name: str, user: discord.User
     ) -> None:
         member, api_key = ctx.services.api.create_key(
             CommunityNameStr(community_name), user_ref.user_data(user)
@@ -36,7 +36,7 @@ class ApiDiscordInterface(
     @key_group.command(name="nuke")
     @ctx.with_context(ephemeral=True)
     async def key_nuke(
-        self, ctx: ctx.CommandContext, community_name: str, user: discord.User
+        self, ctx: ctx.DiscordInterfaceContext, community_name: str, user: discord.User
     ) -> None:
         member = ctx.services.api.delete_key(
             CommunityNameStr(community_name), user_ref.user_data(user)

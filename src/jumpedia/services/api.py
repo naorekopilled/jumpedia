@@ -4,8 +4,8 @@ from jumpedia.domain.entities.member import MemberEntity
 from jumpedia.domain.entities.user import UserEntity
 from jumpedia.domain.enums.rank import MetaRank
 from jumpedia.domain.errors.business import (
-    MemberAlreadyHasApiKey,
-    MemberDoesNotHaveApiKey,
+    UserAlreadyHasApiKey,
+    UserDoesNotHaveApiKey,
 )
 from jumpedia.domain.typing.user import UserID
 from jumpedia.domain.value_objects.api_key import NakedApiKey
@@ -13,9 +13,7 @@ from jumpedia.domain.value_objects.community import CommunityNameStr
 
 lazy from jumpedia.repositories.api_key import ApiKeyRepository
 from jumpedia.repositories.dtos.api_key import ApiKeyInsert
-
-lazy from jumpedia.services.community import CommunityAccessService
-from jumpedia.services.contexts import AnyInteractionContextT
+from jumpedia.services.contexts import UserServiceContextT
 from jumpedia.services.dtos.member import MemberData
 from jumpedia.services.dtos.user import BasicUserData, UserData
 
@@ -26,53 +24,44 @@ from jumpedia.services.user import UserExistenceService
 
 @dataclass(frozen=True, slots=True, eq=False)
 class ApiService:
-    _ctx: AnyInteractionContextT
+    _ctx: UserServiceContextT
 
     _api_key_repository: ApiKeyRepository
 
-    _community_access_service: CommunityAccessService
-    _member_existence_service: MemberExistenceService
-    _user_existence_service: UserExistenceService
     _permission_service: PermissionService
 
     def create_key(
-        self, community_name: CommunityNameStr, user_data: BasicUserData
-    ) -> tuple[MemberEntity, NakedApiKey]:
-        member = self._get_member_if_permitted(community_name, user_data)
+        self,
+    ) -> tuple[UserEntity, NakedApiKey]:
+        user = self._get_user_if_permitted()
 
         # Replacing a key would break every program using it
-        if self._api_key_repository.exists(member.member_id):
-            raise MemberAlreadyHasApiKey(member)
+        if self._api_key_repository.exists(user.user_id):
+            raise UserAlreadyHasApiKey(user)
 
         api_key = NakedApiKey.generate()
 
-        self._api_key_repository.create(ApiKeyInsert(member.member_id, api_key.hash))
+        self._api_key_repository.create(ApiKeyInsert(user.user_id, api_key.hash))
 
-        return (member, api_key)
+        return (user, api_key)
 
     def delete_key(
-        self, community_name: CommunityNameStr, user_data: BasicUserData
-    ) -> MemberEntity:
-        member = self._get_member_if_permitted(community_name, user_data)
+        self,
+    ) -> UserEntity:
+        user = self._get_user_if_permitted()
 
-        if not self._api_key_repository.exists(member.member_id):
-            raise MemberDoesNotHaveApiKey(member)
+        if not self._api_key_repository.exists(user.user_id):
+            raise UserDoesNotHaveApiKey(user)
 
-        self._api_key_repository.delete(member.member_id)
+        self._api_key_repository.delete(user.user_id)
 
-        return member
+        return user
 
-    def _get_member_if_permitted(
-        self, community_name: CommunityNameStr, user_data: BasicUserData
-    ) -> MemberEntity:
-        self._permission_service.ensure_meta_rank(MetaRank.ADMINISTRATOR, None)
-
-        community = self._community_access_service.get_by_name_or_raise(community_name)
-        user = self._user_existence_service.get_or_create(UserData(
-            user_data.user_id,
-            user_data.user_name
-        ))
-
-        return self._member_existence_service.get_or_create(
-            MemberData(BasicUserData(user.user_id, user.name), community.community_id)
+    def _get_user_if_permitted(
+        self,
+    ) -> UserEntity:
+        self._permission_service.ensure_meta_rank(
+            self._ctx.user(), MetaRank.ADMINISTRATOR
         )
+
+        return self._ctx.user()

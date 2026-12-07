@@ -6,8 +6,10 @@ from dataclasses import dataclass
 from jumpedia.domain.entities.api_key import ApiKeyEntity
 from jumpedia.domain.entities.attribute import AttributeEntity
 
+from jumpedia.domain.entities.base import BaseEntity
 lazy from jumpedia.domain.entities.member import MemberEntity
 lazy from jumpedia.domain.entities.task import TaskEntity
+from jumpedia.domain.entities.user import UserEntity
 from jumpedia.domain.enums.attribute import AttributeSlotType
 from jumpedia.domain.enums.concept import Concept
 
@@ -17,13 +19,15 @@ lazy from jumpedia.domain.enums.rank import (
     MetaRank,
     ServerRank,
 )
+from jumpedia.domain.errors.internal import NotFoundById
 lazy from jumpedia.domain.typing.collection_entry import (
     AbstractCollectionT,
     FrozenCollectionT,
 )
+from jumpedia.domain.typing.common import ID
 from jumpedia.domain.typing.entity import NamedEntityT
-
 from jumpedia.domain.value_objects.api_key import NakedApiKey
+
 lazy from jumpedia.domain.value_objects.field_slot import FieldSlotStr
 lazy from jumpedia.domain.entities.community import CommunityEntity
 lazy from jumpedia.domain.value_objects.string import Str
@@ -74,10 +78,10 @@ type AnyBusinessErrorT = (
     | UnknownCommand
     | NoLinesInFile
     | FileLineCountsDiffer
-    | MemberAlreadyHasApiKey
-    | MemberDoesNotHaveApiKey
+    | UserAlreadyHasApiKey
+    | UserDoesNotHaveApiKey
     | InvalidApiKey
-    | ListMustBeSpecified
+    | NotFoundByIdExpected
 )
 
 
@@ -379,13 +383,13 @@ class FileLineError(BusinessError):
 
 # --- Api --- #
 @dataclass()
-class MemberAlreadyHasApiKey(BusinessError):
-    member: MemberEntity
+class UserAlreadyHasApiKey(BusinessError):
+    user: UserEntity
 
 
 @dataclass()
-class MemberDoesNotHaveApiKey(BusinessError):
-    member: MemberEntity
+class UserDoesNotHaveApiKey(BusinessError):
+    user: UserEntity
 
 
 @dataclass()
@@ -396,5 +400,6 @@ class InvalidApiKey(BusinessError):
 
 
 @dataclass()
-class ListMustBeSpecified(BusinessError):
-    pass
+class NotFoundByIdExpected(BusinessError):
+    type: type[BaseEntity]
+    id: ID

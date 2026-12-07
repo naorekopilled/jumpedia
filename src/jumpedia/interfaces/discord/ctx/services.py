@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.services.api import ApiService
 from jumpedia.services.attribute import (
     AttributePrepareService,
@@ -24,13 +25,13 @@ from jumpedia.services.user import UserService
 
 
 @dataclass(frozen=True, slots=True)
-class DiscordInterfacesServices:
+class DiscordInterfaceServices:
     """All services needed directly by any Discord interface."""
 
     api: ApiService
-    attribute: AttributeService
+    attribute: AttributeService[CTX_DEFAULT]
     attribute_prepare: AttributePrepareService
-    attribute_query: AttributeQueryService
+    attribute_query: AttributeQueryService[CTX_DEFAULT]
     community: CommunityService
     community_prepare: CommunityPrepareService
     community_query: CommunityQueryService
@@ -39,11 +40,11 @@ class DiscordInterfacesServices:
     list_query: ListQueryService
     member: MemberService
     member_query: MemberQueryService
-    member_task: MemberTaskService
-    member_task_prepare: MemberTaskPrepareService
-    member_task_query: MemberTaskQueryService
+    member_task: MemberTaskService[CTX_DEFAULT, CTX_DEFAULT]
+    member_task_prepare: MemberTaskPrepareService[CTX_DEFAULT]
+    member_task_query: MemberTaskQueryService[CTX_DEFAULT]
     server: ServerService
-    task: TaskService
-    task_prepare: TaskPrepareService
-    task_query: TaskQueryService
+    task: TaskService[CTX_DEFAULT]
+    task_prepare: TaskPrepareService[CTX_DEFAULT]
+    task_query: TaskQueryService[CTX_DEFAULT]
     user: UserService

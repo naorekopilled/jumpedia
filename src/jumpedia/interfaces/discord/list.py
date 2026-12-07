@@ -19,7 +19,7 @@ class ListDiscordInterface(
 
     @app_commands.command()
     @ctx.with_context()
-    async def info(self, ctx: ctx.CommandContext, list_name: str) -> None:
+    async def info(self, ctx: ctx.DiscordInterfaceContext, list_name: str) -> None:
         info = ctx.services.list_query.get_info(ListNameStr(list_name))
 
         data: dict[str, tuple[str, ...]] = {
@@ -35,14 +35,14 @@ class ListDiscordInterface(
 
     @app_commands.command()
     @ctx.with_context()
-    async def create(self, ctx: ctx.CommandContext, list_name: str) -> None:
+    async def create(self, ctx: ctx.DiscordInterfaceContext, list_name: str) -> None:
         lst = ctx.services.list.create(ListNameStr(list_name))
 
         await messages.object_created(ctx.interaction, lst)
 
     @app_commands.command()
     @ctx.with_context()
-    async def nuke(self, ctx: ctx.CommandContext, list_name: str) -> None:
+    async def nuke(self, ctx: ctx.DiscordInterfaceContext, list_name: str) -> None:
         prepared, community, lst = ctx.services.list_prepare.delete(
             ListNameStr(list_name)
         )
@@ -62,7 +62,7 @@ class ListDiscordInterface(
     @edit_group.command(name="name")
     @ctx.with_context()
     async def edit_name(
-        self, ctx: ctx.CommandContext, list_name: str, new_list_name: str
+        self, ctx: ctx.DiscordInterfaceContext, list_name: str, new_list_name: str
     ) -> None:
         after = ListNameStr(new_list_name)
         before = ctx.services.list.edit_name(ListNameStr(list_name), after)
@@ -76,7 +76,7 @@ class ListsDiscordInterface(
 ):
     @app_commands.command()
     @ctx.with_context()
-    async def browse(self, ctx: ctx.CommandContext) -> None:
+    async def browse(self, ctx: ctx.DiscordInterfaceContext) -> None:
         summaries = ctx.services.list_query.get_summaries()
 
         data: dict[str, tuple[tuple[str, ...], ...]] = {

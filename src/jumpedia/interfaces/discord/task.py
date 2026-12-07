@@ -34,7 +34,7 @@ class TaskDiscordInterface(
     @ctx.with_context()
     async def info(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         task_name_or_alias: str,
         list_name: str | None = None,
     ) -> None:
@@ -56,7 +56,7 @@ class TaskDiscordInterface(
     @ctx.with_context()
     async def create(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         task_name: str,
         list_name: str,
         aliases_dsl_sequence: str,
@@ -74,7 +74,7 @@ class TaskDiscordInterface(
     @app_commands.command()
     @ctx.with_context()
     async def nuke(
-        self, ctx: ctx.CommandContext, task_name: str, list_name: str
+        self, ctx: ctx.DiscordInterfaceContext, task_name: str, list_name: str
     ) -> None:
         prepared, lst, task = ctx.services.task_prepare.delete(
             FieldSlotStr(task_name), ListNameStr(list_name)
@@ -92,7 +92,7 @@ class TaskDiscordInterface(
     @ctx.with_context()
     async def edit_name(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         task_name: str,
         new_task_name: str,
         list_name: str,
@@ -108,7 +108,7 @@ class TaskDiscordInterface(
     @ctx.with_context()
     async def edit_aliases(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         task_name: str,
         new_task_aliases_dsl_sequence: str,
         list_name: str,
@@ -128,7 +128,7 @@ class TaskDiscordInterface(
     @ctx.with_context()
     async def edit_field_mapping(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         task_name: str,
         list_name: str,
         new_field_mapping_dsl: str,
@@ -153,7 +153,7 @@ class TaskDiscordInterface(
     @ctx.with_context()
     async def info_user(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         task_name_or_alias: str,
         user: discord.User | None = None,
         list_name: str | None = None,
@@ -177,7 +177,7 @@ class TaskDiscordInterface(
     @ctx.with_context()
     async def give(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         task_name_or_alias: str,
         user_field_mapping_dsl: str | None = None,
         user: discord.User | None = None,
@@ -200,7 +200,7 @@ class TaskDiscordInterface(
     @ctx.with_context()
     async def take(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         task_name_or_alias: str,
         user: discord.User | None = None,
         list_name: str | None = None,
@@ -221,7 +221,7 @@ class TaskDiscordInterface(
     @ctx.with_context()
     async def edit_given(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         task_name_or_alias: str,
         new_user_field_mapping: str,
         edit_mode: FieldMappingEditModeInterfaceEnum,
@@ -233,6 +233,7 @@ class TaskDiscordInterface(
             FieldMappingEditMode(edit_mode.value),
             user_ref.user_data(user),
             FieldSlotStr(task_name_or_alias),
+            CTX_DEFAULT,
             CTX_DEFAULT if list_name is None else ListNameStr(list_name),
         )
 
@@ -251,7 +252,7 @@ class TaskDiscordInterface(
     @ctx.with_context()
     async def bulk_create(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         task_name_file: discord.Attachment,
         list_name_file: discord.Attachment,
         aliases_dsl_sequence_file: discord.Attachment,
@@ -280,7 +281,7 @@ class TaskDiscordInterface(
 
         await _run_bulk(
             ctx,
-            lambda: ctx.services.task_prepare.bulk_create(lines),
+            lambda: ctx.services.task_prepare.bulk_create(CTX_DEFAULT, lines),
             ctx.services.task.bulk_create,
             lambda _: t"Are you sure you want to create {F.string(str(len(lines)), embedded=False)} {F.format(Concept.TASK, plural=True)}?",
             t"{F.format(Concept.TASK, plural=True)} Created",
@@ -291,7 +292,7 @@ class TaskDiscordInterface(
     @ctx.with_context()
     async def bulk_edit_name(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         task_name_file: discord.Attachment,
         new_task_name_file: discord.Attachment,
         list_name_file: discord.Attachment,
@@ -311,7 +312,7 @@ class TaskDiscordInterface(
 
         await _run_bulk(
             ctx,
-            lambda: ctx.services.task_prepare.bulk_edit_name(lines),
+            lambda: ctx.services.task_prepare.bulk_edit_name(CTX_DEFAULT, lines),
             ctx.services.task.bulk_edit_name,
             lambda prepared: t"Are you sure you want to rename {F.string(str(len(prepared.task_id_to_new_name)), embedded=False)} {F.format(Concept.TASK, plural=True)}?",
             t"{F.format(Concept.TASK)} Names Edited",
@@ -322,7 +323,7 @@ class TaskDiscordInterface(
     @ctx.with_context()
     async def bulk_edit_aliases(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         task_name_file: discord.Attachment,
         new_aliases_dsl_sequence_file: discord.Attachment,
         list_name_file: discord.Attachment,
@@ -358,7 +359,7 @@ class TaskDiscordInterface(
     @ctx.with_context()
     async def bulk_edit_field_mapping(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         task_name_file: discord.Attachment,
         list_name_file: discord.Attachment,
         new_field_mapping_dsl_file: discord.Attachment,
@@ -382,6 +383,7 @@ class TaskDiscordInterface(
         await _run_bulk(
             ctx,
             lambda: ctx.services.task_prepare.bulk_edit_field_mapping(
+                CTX_DEFAULT,
                 FieldMappingEditMode(edit_mode.value), lines
             ),
             ctx.services.task.bulk_edit_field_mapping,
@@ -394,7 +396,7 @@ class TaskDiscordInterface(
     @ctx.with_context()
     async def bulk_give(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         task_name_or_alias_file: discord.Attachment,
         user_field_mapping_dsl_file: discord.Attachment | None = None,
         user: discord.User | None = None,
@@ -429,7 +431,7 @@ class TaskDiscordInterface(
     @ctx.with_context()
     async def bulk_take(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         task_name_or_alias_file: discord.Attachment,
         user: discord.User | None = None,
         list_name_file: discord.Attachment | None = None,
@@ -456,7 +458,7 @@ class TaskDiscordInterface(
     @ctx.with_context()
     async def bulk_edit_given(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         task_name_or_alias_file: discord.Attachment,
         new_user_field_mapping_file: discord.Attachment,
         edit_mode: FieldMappingEditModeInterfaceEnum,
@@ -498,7 +500,7 @@ class TasksDiscordInterface(
     @ctx.with_context()
     async def browse(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         filter_dsl: str | None = None,
         sort_dsl: str | None = None,
         yield_dsl_sequence: str | None = None,
@@ -528,7 +530,7 @@ class TasksDiscordInterface(
     @ctx.with_context()
     async def browse_user(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         user: discord.User | None = None,
         filter_dsl: str | None = None,
         sort_dsl: str | None = None,
@@ -558,7 +560,7 @@ class TasksDiscordInterface(
     @ctx.with_context()
     async def browse_missing(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         user: discord.User | None = None,
         filter_dsl: str | None = None,
         sort_dsl: str | None = None,
@@ -597,7 +599,7 @@ async def _list_name_column(
 
 
 async def _run_bulk[P](
-    ctx: ctx.CommandContext,
+    ctx: ctx.DiscordInterfaceContext,
     prepare: t.Callable[[], P],
     write: t.Callable[[P], object],
     question: t.Callable[[P], Template],

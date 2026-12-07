@@ -8,7 +8,7 @@ from jumpedia.domain.value_objects.user import UserNameStr
 @dataclass(frozen=True, slots=True)
 class BasicUserData:
     user_id: UserID
-    user_name: UserNameStr
+    name: UserNameStr
 
 
 @dataclass(frozen=True, slots=True)

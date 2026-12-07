@@ -1,5 +1,5 @@
-from dataclasses import dataclass
 import typing as t
+from dataclasses import dataclass
 
 from jumpedia.domain.enums.concept import Concept
 from jumpedia.domain.value_objects.community import CommunityLimits

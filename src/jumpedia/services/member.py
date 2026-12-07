@@ -1,5 +1,6 @@
-from dataclasses import dataclass
 import typing as t
+from dataclasses import dataclass
+
 from jumpedia.domain.entities.community import CommunityEntity
 from jumpedia.domain.entities.list import ListEntity
 from jumpedia.domain.entities.member import MemberEntity
@@ -18,13 +19,13 @@ from jumpedia.repositories.list import ListRepository
 lazy from jumpedia.repositories.member import MemberRepository
 lazy from jumpedia.services.community import CommunityAccessService
 lazy from jumpedia.services.contexts import (
-    AnyInteractionContextT,
-    ApiInteractionContext,
-    DiscordInteractionContext,
+    AnyServiceContextT,
+    ApiServiceContext,
+    DiscordServiceContext,
 )
 from jumpedia.services.dtos.member import (
-    CommunityRankEdited,
     BasicMemberData,
+    CommunityRankEdited,
     MemberData,
     MemberInfo,
     SelectedListEdited,
@@ -39,11 +40,14 @@ lazy from jumpedia.services.user import UserExistenceService
 
 
 @dataclass(frozen=True, slots=True, eq=False)
-class MemberService:
-    _ctx: AnyInteractionContextT
+class MemberService[CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
+    _ctx: AnyServiceContextT
     _member_repository: MemberRepository
 
-    _list_access_service: ListAccessService
+    _list_access_service: (
+        ListAccessService[CommunityDefaultT, CTX_DEFAULT]
+        | ListAccessService[CommunityDefaultT, t.Never]
+    )
     _member_access_service: MemberAccessService
     _member_existence_service: MemberExistenceService
     _permission_service: PermissionService
@@ -69,14 +73,17 @@ class MemberService:
         return CommunityRankEdited(target_member, updated_member)
 
     def edit_selected_list(
-        self, list_name: ListNameStr | None, user: BasicUserData | CTX_DEFAULT
+        self,
+        community_name: CommunityNameStr | CommunityDefaultT,
+        list_name: ListNameStr | None,
+        user: BasicUserData | CTX_DEFAULT,
     ) -> SelectedListEdited:
         lst: ListEntity | None
 
         if list_name is None:
             lst = None
         else:
-            _, lst = self._list_access_service.get_convenient(CTX_DEFAULT, list_name)
+            _, lst = self._list_access_service.get_convenient(community_name, list_name)
 
         target_member = self._member_access_service.get_target_member_if_actor_member_is_permitted_to_act_for_others(
             user
@@ -92,7 +99,7 @@ class MemberService:
 
 @dataclass(frozen=True, slots=True, eq=False)
 class MemberQueryService:
-    _ctx: AnyInteractionContextT
+    _ctx: AnyServiceContextT
 
     _community_repository: CommunityRepository
     _list_repository: ListRepository
@@ -108,7 +115,7 @@ class MemberQueryService:
             self._ctx.user()
             if user is CTX_DEFAULT
             else self._user_existence_service.get_or_create(
-                UserData(user.user_id, user.user_name)
+                UserData(user.user_id, user.name)
             )
         )
 
@@ -116,7 +123,7 @@ class MemberQueryService:
 
         server_rank: ServerRank | UNKNOWN = (
             UNKNOWN
-            if not isinstance(self._ctx, DiscordInteractionContext)
+            if not isinstance(self._ctx, DiscordServiceContext)
             else self._ctx.server_rank()
         )
 
@@ -150,7 +157,7 @@ class MemberQueryService:
 
 @dataclass(frozen=True, slots=True, eq=False)
 class MemberAccessService:
-    _ctx: AnyInteractionContextT
+    _ctx: UserServiceCon
 
     _member_existence_service: MemberExistenceService
     _permission_service: PermissionService
@@ -192,7 +199,12 @@ class MemberExistenceService:
 
         if existing is None:
             return self._member_repository.create(
-                MemberInsert(member.user.user_id, member.community_id, member.community_rank, member.selected_list_id)
+                MemberInsert(
+                    member.user.user_id,
+                    member.community_id,
+                    member.community_rank,
+                    member.selected_list_id,
+                )
             )
 
         if not overwrite_rank and not overwrite_selected_list:

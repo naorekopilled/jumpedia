@@ -31,7 +31,7 @@ from jumpedia.interfaces.discord.ctx import (
     domain_error_handling,
     dsl_error_handling,
 )
-from jumpedia.interfaces.discord.ctx.services import DiscordInterfacesServices
+from jumpedia.interfaces.discord.ctx.services import DiscordInterfaceServices
 from jumpedia.interfaces.shared.dsls.core.errors.base import DslError
 from jumpedia.interfaces.shared.dsls.core.errors.eval import AnyEvalErrorT
 from jumpedia.interfaces.shared.dsls.core.errors.lex import AnyLexErrorT
@@ -65,7 +65,7 @@ from jumpedia.services.community import (
     CommunityQueryService,
     CommunityService,
 )
-from jumpedia.services.contexts import DiscordInteractionContext
+from jumpedia.services.contexts import DiscordServiceContext
 from jumpedia.services.dtos.user import UserData
 from jumpedia.services.internal.collection import CollectionBuildService
 from jumpedia.services.internal.edit_mode import EditModeService
@@ -75,7 +75,10 @@ from jumpedia.services.internal.field_mapping import (
     FieldMappingService,
     FieldMappingTransformationService,
 )
-from jumpedia.services.internal.permission import PermissionService
+from jumpedia.services.internal.permission import (
+    PermissionService,
+    ServerPermissionService,
+)
 from jumpedia.services.internal.slot_type import SlotTypeService
 from jumpedia.services.internal.strs import StrsService
 from jumpedia.services.list import (
@@ -107,8 +110,8 @@ from jumpedia.services.user import UserExistenceService, UserService
 
 
 @dataclass(frozen=True, slots=True)
-class CommandContext:
-    services: DiscordInterfacesServices
+class DiscordInterfaceContext:
+    services: DiscordInterfaceServices
     interaction: discord.Interaction
     commit: t.Callable[[], None]
 
@@ -126,7 +129,7 @@ def _get_server_rank(member: discord.Member) -> ServerRank:
 
 
 def _get_priority_list(
-    ctx: DiscordInteractionContext, list_repository: ListRepository
+    ctx: DiscordServiceContext, list_repository: ListRepository
 ) -> ListEntity | None:
     member = ctx.member()
 
@@ -143,7 +146,7 @@ def _get_priority_list(
 
 def _create_discord_interfaces_services_object(
     session: Session, server_member: discord.Member
-) -> DiscordInterfacesServices:
+) -> DiscordInterfaceServices:
     api_key_repository = ApiKeyRepository(session)
     attribute_repository = AttributeRepository(session)
     collection_entry_repository = CollectionEntryRepository(session)
@@ -159,7 +162,7 @@ def _create_discord_interfaces_services_object(
 
     user_existence_service = UserExistenceService(user_repository)
 
-    ctx = DiscordInteractionContext(
+    ctx = DiscordServiceContext(
         user_existence_service.get_or_create(
             UserData(UserID(ID(server_member.id)), UserNameStr(server_member.name))
         ),
@@ -176,18 +179,20 @@ def _create_discord_interfaces_services_object(
         ctx, community_repository, member_repository
     )
 
-    member_existence_service = MemberExistenceService(
-        member_repository
-    )
+    member_existence_service = MemberExistenceService(member_repository)
     permission_service = PermissionService(ctx)
+    server_permission_service = ServerPermissionService(ctx)
+
     member_access_service = MemberAccessService(
         ctx,
         member_existence_service,
         permission_service,
     )
-    list_access_service: ListAccessService[CTX_DEFAULT] = ListAccessService(ctx, list_repository, community_access_service)
-    attribute_access_service = AttributeAccessService(
-        attribute_repository, list_access_service
+    list_access_service: ListAccessService[CTX_DEFAULT] = ListAccessService(
+        ctx, list_repository, community_access_service
+    )
+    attribute_access_service: AttributeAccessService[CTX_DEFAULT] = (
+        AttributeAccessService(attribute_repository, list_access_service)
     )
     slot_type_service = SlotTypeService()
     strs_service = StrsService()
@@ -197,13 +202,14 @@ def _create_discord_interfaces_services_object(
     field_mapping_transformation_service = FieldMappingTransformationService(
         slot_type_service
     )
-    task_access_service = TaskAccessService(
+    task_access_service: TaskAccessService[CTX_DEFAULT] = TaskAccessService(
         task_repository, edit_mode_service, list_access_service, strs_service
     )
     member_task_access_service = MemberTaskAccessService(
         ctx, member_task_repository, member_existence_service
     )
-    field_mapping_service = FieldMappingService(
+    field_mapping_service: FieldMappingService[CTX_DEFAULT] = FieldMappingService(
+        ctx,
         attribute_repository,
         collection_entry_repository,
         field_slot_repository,
@@ -214,7 +220,7 @@ def _create_discord_interfaces_services_object(
         list_access_service,
         field_mapping_extraction_service,
         field_mapping_transformation_service,
-        member_access_service,
+        member_existence_service,
         member_task_access_service,
         slot_type_service,
         task_access_service,
@@ -224,15 +230,17 @@ def _create_discord_interfaces_services_object(
     )
 
     api_key_service = ApiService(
+        ctx,
         api_key_repository,
         community_access_service,
-        member_access_service,
+        member_existence_service,
+        user_existence_service,
         permission_service,
     )
     attribute_prepare_service = AttributePrepareService(
         attribute_access_service, permission_service
     )
-    attribute_service = AttributeService(
+    attribute_service: AttributeService[CTX_DEFAULT] = AttributeService(
         attribute_repository,
         collection_entry_repository,
         field_slot_repository,
@@ -252,15 +260,13 @@ def _create_discord_interfaces_services_object(
         member_access_service,
     )
     list_service = ListService(
+        ctx,
         attribute_repository,
         list_repository,
         list_access_service,
-        member_access_service,
         permission_service,
     )
-    community_prepare_service = CommunityPrepareService(
-        member_access_service, permission_service
-    )
+    community_prepare_service = CommunityPrepareService(ctx, permission_service)
     community_service = CommunityService(
         ctx,
         community_repository,
@@ -288,6 +294,7 @@ def _create_discord_interfaces_services_object(
         list_access_service,
     )
     member_service = MemberService(
+        ctx,
         member_repository,
         list_access_service,
         member_access_service,
@@ -301,9 +308,10 @@ def _create_discord_interfaces_services_object(
         list_repository,
         member_repository,
         member_existence_service,
-        user_access_service,
+        user_existence_service,
     )
     member_task_service = MemberTaskService(
+        ctx,
         attribute_repository,
         collection_entry_repository,
         member_field_slot_repository,
@@ -313,6 +321,7 @@ def _create_discord_interfaces_services_object(
         task_access_service,
     )
     member_task_prepare_service = MemberTaskPrepareService(
+        ctx,
         attribute_repository,
         collection_entry_repository,
         member_field_slot_repository,
@@ -329,7 +338,7 @@ def _create_discord_interfaces_services_object(
         community_repository,
         server_repository,
         community_access_service,
-        permission_service,
+        server_permission_service,
     )
     task_prepare_service = TaskPrepareService(
         attribute_repository,
@@ -359,7 +368,7 @@ def _create_discord_interfaces_services_object(
         user_repository, permission_service, user_existence_service
     )
 
-    return DiscordInterfacesServices(
+    return DiscordInterfaceServices(
         api=api_key_service,
         attribute=attribute_service,
         attribute_prepare=attribute_prepare_service,
@@ -381,16 +390,6 @@ def _create_discord_interfaces_services_object(
         task_query=task_query_service,
         user=user_service,
     )
-
-
-type FuncIn[T, **P] = t.Callable[
-    t.Concatenate[T, CommandContext, P],
-    ts.CoroutineType[None, None, None],
-]
-
-type FuncOut[T, **P] = t.Callable[
-    t.Concatenate[T, discord.Interaction, P], ts.CoroutineType[None, None, None]
-]
 
 
 async def _handle_error(
@@ -418,13 +417,23 @@ async def _handle_error(
         raise AssertionError(f"'{e=}' is not any business or DSL error type")
 
 
+type FuncIn[T, **P] = t.Callable[
+    t.Concatenate[T, DiscordInterfaceContext, P],
+    ts.CoroutineType[None, None, None],
+]
+
+type FuncOut[T, **P] = t.Callable[
+    t.Concatenate[T, discord.Interaction, P], ts.CoroutineType[None, None, None]
+]
+
+
 def with_context[T: BaseDiscordInterface, **P](
     *, ephemeral: bool = False
 ) -> t.Callable[
     [FuncIn[T, P]],
     FuncOut[T, P],
 ]:
-    """Adapt the discord.py command callback to fit our needs.
+    """Adapt the discord.py command callback to fit our API.
 
     With `ephemeral`, every answer of the command is only visible to its user.
     """
@@ -460,7 +469,7 @@ def with_context[T: BaseDiscordInterface, **P](
 
                     await func(
                         self,
-                        CommandContext(
+                        DiscordInterfaceContext(
                             services,
                             interaction,
                             session.commit,

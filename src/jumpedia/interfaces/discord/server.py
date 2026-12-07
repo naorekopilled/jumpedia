@@ -21,7 +21,7 @@ class ServerDiscordInterface(
     @ctx.with_context()
     async def link(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         community_name: str,
     ) -> None:
         community_entity = ctx.services.server.link(CommunityNameStr(community_name))
@@ -36,7 +36,7 @@ class ServerDiscordInterface(
     @ctx.with_context()
     async def unlink(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
     ) -> None:
         community_entity = ctx.services.server.unlink()
 

@@ -50,7 +50,7 @@ class AttributeDiscordInterface(
     @ctx.with_context()
     async def info(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         attribute_name_or_alias: str,
         list_name: str | None = None,
     ) -> None:
@@ -81,7 +81,7 @@ class AttributeDiscordInterface(
     @ctx.with_context()
     async def create(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         attribute_name: str,
         list_name: str,
         type: AttributeTypeInterfaceEnum,
@@ -109,7 +109,7 @@ class AttributeDiscordInterface(
     @app_commands.command()
     @ctx.with_context()
     async def nuke(
-        self, ctx: ctx.CommandContext, attribute_name: str, list_name: str
+        self, ctx: ctx.DiscordInterfaceContext, attribute_name: str, list_name: str
     ) -> None:
         prepared, lst, attr = ctx.services.attribute_prepare.delete(
             AttributeSynStr(attribute_name), ListNameStr(list_name)
@@ -133,7 +133,7 @@ class AttributeDiscordInterface(
     @ctx.with_context()
     async def edit_name(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         attribute_name: str,
         list_name: str,
         new_attribute_name: str,
@@ -151,7 +151,7 @@ class AttributeDiscordInterface(
     @ctx.with_context()
     async def edit_aliases(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         attribute_name: str,
         list_name: str,
         new_attr_aliases_dsl_sequence: str,
@@ -171,7 +171,7 @@ class AttributeDiscordInterface(
     @ctx.with_context()
     async def edit_min_and_max_slot_count(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         attribute_name: str,
         list_name: str,
         new_min_slot_count: int,
@@ -200,7 +200,7 @@ class AttributeDiscordInterface(
     @ctx.with_context()
     async def edit_collection(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         attribute_name: str,
         list_name: str,
         new_collection_dsl_mapping: str,
@@ -249,7 +249,7 @@ class AttributesDiscordInterface(
     @app_commands.command()
     @ctx.with_context()
     async def browse(
-        self, ctx: ctx.CommandContext, list_name: str | None = None
+        self, ctx: ctx.DiscordInterfaceContext, list_name: str | None = None
     ) -> None:
         summaries = ctx.services.attribute_query.get_summaries(
             CTX_DEFAULT if list_name is None else ListNameStr(list_name)
@@ -289,7 +289,7 @@ class AttributesDiscordInterface(
     @ctx.with_context()
     async def edit_position_order(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         all_attribute_names_dsl_sequence: str,
         list_name: str,
     ) -> None:

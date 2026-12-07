@@ -9,5 +9,5 @@ class ApiKeyEntity(BaseEntity[MemberID]):
     key_hash: bytes
 
     @property
-    def member_id(self) -> MemberID:
+    def user_id(self) -> MemberID:
         return self.key[0]

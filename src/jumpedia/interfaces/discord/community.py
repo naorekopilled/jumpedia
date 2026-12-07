@@ -30,7 +30,7 @@ class CommunityDiscordInterface(
     @app_commands.command()
     @ctx.with_context()
     async def info(
-        self, ctx: ctx.CommandContext, community_name: str | None = None
+        self, ctx: ctx.DiscordInterfaceContext, community_name: str | None = None
     ) -> None:
         info = ctx.services.community_query.get_info(
             CTX_DEFAULT if community_name is None else CommunityNameStr(community_name)
@@ -66,7 +66,7 @@ class CommunityDiscordInterface(
     @ctx.with_context()
     async def create(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
         community_name: str,
         community_owner: discord.User,
         community_list_count_max: int = _DEFAULT_LIMITS.community_list_count_max,
@@ -97,7 +97,7 @@ class CommunityDiscordInterface(
     @ctx.with_context()
     async def nuke(
         self,
-        ctx: ctx.CommandContext,
+        ctx: ctx.DiscordInterfaceContext,
     ) -> None:
         prepared, community = ctx.services.community_prepare.delete()
 
@@ -112,7 +112,7 @@ class CommunityDiscordInterface(
     @edit_group.command(name="default_selected_list")
     @ctx.with_context()
     async def edit_default_selected_list(
-        self, ctx: ctx.CommandContext, list_name: str | None = None
+        self, ctx: ctx.DiscordInterfaceContext, list_name: str | None = None
     ) -> None:
         community, lst = ctx.services.community.edit_default_selected_list(
             None if list_name is None else ListNameStr(list_name)
@@ -135,7 +135,7 @@ class CommunitiesDiscordInterface(
 ):
     @app_commands.command()
     @ctx.with_context()
-    async def browse(self, ctx: ctx.CommandContext) -> None:
+    async def browse(self, ctx: ctx.DiscordInterfaceContext) -> None:
         summaries = ctx.services.community_query.get_summaries()
 
         data: dict[str, tuple[tuple[str, ...], ...]] = {
