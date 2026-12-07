@@ -48,7 +48,7 @@ class ListRepository(BaseRepository):
 
         return obj
 
-    def get_by_community_and_name(
+    def get_by_community_id_and_name(
         self, community_id: CommunityID, name: ListNameStr
     ) -> ListEntity | None:
         return self.get_by_community_and_names(community_id, (name,)).get(name)

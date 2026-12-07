@@ -29,7 +29,7 @@ class ServerService:
         )
 
         community = self._community_repository.get_by_server_id(self._ctx._server_id)
-
+        
         if community is not None:
             raise ServerAlreadyLinked(community)
 

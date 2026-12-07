@@ -11,7 +11,7 @@ from jumpedia.domain.value_objects.community import CommunityLimits, CommunityNa
 from jumpedia.interfaces.discord import ctx
 from jumpedia.interfaces.discord.attribute import ListNameStr
 from jumpedia.interfaces.discord.base import BaseDiscordInterface
-from jumpedia.interfaces.shared.bindings import user_ref
+from jumpedia.interfaces.shared.bindings import user_data
 from jumpedia.interfaces.shared.command import groups
 from jumpedia.interfaces.shared.message import messages
 from jumpedia.interfaces.shared.message.formatting import F
@@ -79,7 +79,7 @@ class CommunityDiscordInterface(
     ) -> None:
         community = ctx.services.community.create(
             CommunityNameStr(community_name),
-            user_ref.user_data(community_owner),
+            user_data.user_data(community_owner),
             CommunityLimits(
                 community_list_count_max=community_list_count_max,
                 list_attribute_count_max=list_attribute_count_max,

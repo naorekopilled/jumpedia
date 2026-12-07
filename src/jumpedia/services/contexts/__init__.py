@@ -6,7 +6,7 @@ from jumpedia.domain.entities.list import ListEntity
 from jumpedia.domain.entities.member import MemberEntity
 from jumpedia.domain.entities.user import UserEntity
 from jumpedia.domain.enums.concept import Concept
-from jumpedia.domain.enums.rank import ServerRank
+from jumpedia.domain.enums.rank import CommunityRank, MetaRank, ServerRank
 from jumpedia.domain.errors.business import (
     NoDefaultSelectedList,
     NotFoundByIdExpected,
@@ -14,31 +14,58 @@ from jumpedia.domain.errors.business import (
     NotInCommunity,
 )
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
+from jumpedia.domain.typing.community import CommunityID
 from jumpedia.domain.typing.member import MemberID
 from jumpedia.domain.typing.server import ServerID
 from jumpedia.domain.typing.user import UserID
 from jumpedia.domain.value_objects.community import CommunityNameStr
 from jumpedia.domain.value_objects.list import ListNameStr
-from jumpedia.domain.value_objects.member import OptionalMemberWrapper
 from jumpedia.domain.value_objects.user import UserNameStr
-from jumpedia.services.dtos.user import BasicUserData
+from jumpedia.repositories.community import CommunityRepository
+from jumpedia.repositories.dtos.member import MemberInsert
+from jumpedia.repositories.dtos.user import UserInsert
+from jumpedia.repositories.list import ListRepository
+from jumpedia.repositories.member import MemberRepository
+from jumpedia.repositories.user import UserRepository
+
 
 class UserCreationDataT(t.Protocol):
     @property
-    def user_id(self) -> UserID:
-        ...
+    def user_id(self) -> UserID: ...
 
     @property
-    def name(self) -> UserNameStr:
-        ...
-    
+    def name(self) -> UserNameStr: ...
+
+
+class UserAndMember(t.NamedTuple):
+    user: UserEntity
+    member: MemberEntity
+
+
+class UserCommunityMember(t.NamedTuple):
+    user: UserEntity
+    community: CommunityEntity
+    member: MemberEntity
+
+
+class UserCommunityMemberList(t.NamedTuple):
+    user: UserEntity
+    community: CommunityEntity
+    member: MemberEntity
+    list: ListEntity
+
+
+# ---------------------------------------------------------------------------
+# Discord
+# ---------------------------------------------------------------------------
+
 @dataclass(frozen=True, slots=True)
 class DiscordServiceContext:
     @dataclass(frozen=True, slots=True)
     class _Cache:
         users: dict[
             UserID,
-            UserEntity
+            UserEntity,
         ] = field(init=False, default_factory=dict)
 
         communities: dict[
@@ -47,12 +74,12 @@ class DiscordServiceContext:
         ] = field(init=False, default_factory=dict)
 
         members: dict[
-            tuple[UserID | CTX_DEFAULT, CommunityNameStr | CTX_DEFAULT],
+            tuple[UserID, CommunityID],
             MemberEntity,
         ] = field(init=False, default_factory=dict)
 
         lists: dict[
-            tuple[UserID | CTX_DEFAULT, CommunityNameStr | CTX_DEFAULT, ListNameStr | CTX_DEFAULT],
+            tuple[CommunityID, MemberID, ListNameStr | CTX_DEFAULT],
             ListEntity | None,
         ] = field(init=False, default_factory=dict)
 
@@ -60,47 +87,47 @@ class DiscordServiceContext:
     _server_id: ServerID
     _server_rank: ServerRank
 
-    _get_user: t.Callable[[UserCreationDataT], UserEntity]
-    _get_community: t.Callable[
-        [DiscordServiceContext, CommunityNameStr | CTX_DEFAULT],
-        CommunityEntity | None,
-    ]
-    _get_member: t.Callable[
-        [
-            DiscordServiceContext,
-            UserCreationDataT | CTX_DEFAULT,
-            CommunityNameStr | CTX_DEFAULT,
-        ],
-        MemberEntity,
-    ]
-    _get_list: t.Callable[
-        [
-            DiscordServiceContext,
-            UserCreationDataT | CTX_DEFAULT,
-            CommunityNameStr | CTX_DEFAULT,
-            ListNameStr | CTX_DEFAULT,
-        ],
-        ListEntity | None,
-    ]
+    _user_repository: UserRepository
+    _community_repository: CommunityRepository
+    _member_repository: MemberRepository
+    _list_repository: ListRepository
 
     _cache: _Cache = field(init=False, default_factory=_Cache)
 
-    def user(self, user_lookup: UserCreationDataT | CTX_DEFAULT, *, optional: bool = False) -> UserEntity:
-        if user_lookup is CTX_DEFAULT:
-            return self._user
-
-        key = user_lookup.user_id
-
-        if key not in self._cache.users:
-            self._cache.users[key] = self._get_user(user_lookup)
-
-        return self._cache.users[key]
+    def __post_init__(self) -> None:
+        self._cache.users[self._user.user_id] = self._user
 
     def server_id(self) -> ServerID:
         return self._server_id
 
     def server_rank(self) -> ServerRank:
         return self._server_rank
+
+    # -- primitives ---------------------------------------------------------
+
+    def user(
+        self,
+        user_lookup: UserCreationDataT | CTX_DEFAULT,
+        *,
+        optional: bool = False,
+    ) -> UserEntity:
+        # Discord users are created on demand, so `optional` has no effect.
+        if user_lookup is CTX_DEFAULT:
+            return self._user
+
+        key = user_lookup.user_id
+
+        if key in self._cache.users:
+            return self._cache.users[key]
+        
+        user = self._user_repository.get_by_user_id(key)
+
+        if user is None:
+            user = self._user_repository.create(UserInsert(key, user_lookup.name, MetaRank.DEFAULT))
+
+        self._cache.users[key] = user
+
+        return user
 
     @t.overload
     def community(
@@ -125,53 +152,54 @@ class DiscordServiceContext:
         optional: bool = False,
     ) -> CommunityEntity | None:
         if community_name not in self._cache.communities:
-            self._cache.communities[community_name] = self._get_community(
-                self, community_name
-            )
+            if community_name is CTX_DEFAULT:
+                found = self._community_repository.get_by_server_id(self._server_id)
+            else:
+                found = self._community_repository.get_by_name(community_name)
 
-        community = self._cache.communities[community_name]
+            self._cache.communities[community_name] = found
 
-        if community is None and not optional:
+        entity = self._cache.communities[community_name]
+
+        if entity is None and not optional:
             if community_name is CTX_DEFAULT:
                 raise NotInCommunity()
 
             raise NotFoundByName(Concept.COMMUNITY, community_name)
 
-        return community
+        return entity
 
     def member(
         self,
         user_lookup: UserCreationDataT | CTX_DEFAULT,
-        community_name: CommunityNameStr | CTX_DEFAULT,
+        community: CommunityEntity,
+        *,
+        optional: bool = False,
     ) -> MemberEntity:
-        key = (user_lookup if user_lookup is CTX_DEFAULT else user_lookup.user_id, community_name)
+        # Discord members are created on demand, so `optional` has no effect.
+        user = self.user(user_lookup)  # also guarantees the user exists
+        key = (user.user_id, community.community_id)
 
-        if user_lookup not in self._cache.members:
-            self._cache.members[key] = self._get_member(
-                self, user_lookup, community_name
-            )
+        if key in self._cache.members:
+            return self._cache.members[key]
+        
+        member = self._member_repository.get_by_user_id_and_community_id(
+            user.user_id,
+            community.community_id,
+        )
 
-        member = self._cache.members[key]
+        if member is None:
+            member = self._member_repository.create(MemberInsert(user.user_id, community.community_id, CommunityRank.DEFAULT, None))
+        
+        self._cache.members[key] = member
 
         return member
-
-    @t.overload
-    def user_and_member(self, user_lookup: UserCreationDataT | CTX_DEFAULT, community_name: CommunityNameStr | CTX_DEFAULT, *, optional: t.Literal[True]) -> tuple[UserEntity, MemberEntity]:
-        pass
-
-    @t.overload
-    def user_and_member(self, user_lookup: UserCreationDataT | CTX_DEFAULT, community_name: CommunityNameStr | CTX_DEFAULT, *, optional: t.Literal[False] = False) -> tuple[UserEntity, MemberEntity]:
-        pass
-
-    def user_and_member(self, user_lookup: UserCreationDataT | CTX_DEFAULT, community_name: CommunityNameStr | CTX_DEFAULT, *, optional: bool = False) -> tuple[UserEntity, MemberEntity]:
-        user = self.user(user_lookup)
-        return user, self.member(user, community_name)
     
     @t.overload
     def list(
         self,
-        user_lookup: UserCreationDataT | CTX_DEFAULT,
-        community_name: CommunityNameStr | CTX_DEFAULT,
+        community: CommunityEntity,
+        member: MemberEntity,
         list_name: ListNameStr | CTX_DEFAULT,
         *,
         optional: t.Literal[False] = False,
@@ -180,8 +208,8 @@ class DiscordServiceContext:
     @t.overload
     def list(
         self,
-        user_lookup: UserCreationDataT | CTX_DEFAULT,
-        community_name: CommunityNameStr | CTX_DEFAULT,
+        community: CommunityEntity,
+        member: MemberEntity,
         list_name: ListNameStr | CTX_DEFAULT,
         *,
         optional: t.Literal[True],
@@ -189,90 +217,154 @@ class DiscordServiceContext:
 
     def list(
         self,
-        user_lookup: UserCreationDataT | CTX_DEFAULT,
-        community_name: CommunityNameStr | CTX_DEFAULT,
+        community: CommunityEntity,
+        member: MemberEntity,
         list_name: ListNameStr | CTX_DEFAULT,
         *,
         optional: bool = False,
     ) -> ListEntity | None:
-        key = (user_lookup if user_lookup is CTX_DEFAULT else user_lookup.user_id, community_name, list_name)
+        key = (community.community_id, member.member_id, list_name)
 
-        if list_name not in self._cache.lists:
-            self._cache.lists[key] = self._get_list(self, user_lookup, community_name, list_name)
+        if key not in self._cache.lists:
+            if list_name is CTX_DEFAULT:
+                list_id_to_fetch = member.selected_list_id or community.default_selected_list_id
 
-        list = self._cache.lists[key]
+                found = None if list_id_to_fetch is None else self._list_repository.get_by_id_or_raise(list_id_to_fetch)
+            else:
+                found = self._list_repository.get_by_community_id_and_name(
+                    community.community_id,
+                    list_name,
+                )
 
-        if list is None and not optional:
-            raise NoDefaultSelectedList(self.community(CTX_DEFAULT))
+            self._cache.lists[key] = found
 
-        return list
+        entity = self._cache.lists[key]
+
+        if entity is None and not optional:
+            if list_name is CTX_DEFAULT:
+                raise NoDefaultSelectedList(community)
+
+            raise NotFoundByName(Concept.LIST, list_name)
+
+        return entity
+
+    # -- conveniences (never optional, everything raises) -------------------
+
+    def user_member(
+        self,
+        user_lookup: UserCreationDataT | CTX_DEFAULT,
+        community: CommunityEntity,
+    ) -> UserAndMember:
+        user = self.user(user_lookup)
+        member = self.member(user_lookup, community)
+        return UserAndMember(user, member)
+
+    def user_community_member(
+        self,
+        user_lookup: UserCreationDataT | CTX_DEFAULT,
+        community_name: CommunityNameStr | CTX_DEFAULT,
+    ) -> UserCommunityMember:
+        user = self.user(user_lookup)
+        community = self.community(community_name)
+        member = self.member(user_lookup, community)
+        return UserCommunityMember(user, community, member)
+
+    def user_community_member_list(
+        self,
+        user_lookup: UserCreationDataT | CTX_DEFAULT,
+        community_name: CommunityNameStr | CTX_DEFAULT,
+        list_name: ListNameStr | CTX_DEFAULT,
+    ) -> UserCommunityMemberList:
+        user, community, member = self.user_community_member(user_lookup, community_name)
+        entity = self.list(community, member, list_name)
+        return UserCommunityMemberList(user, community, member, entity)
 
 
-# Information for the API@dataclass(frozen=True, slots=True)
+# ---------------------------------------------------------------------------
+# API
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True, slots=True)
 class ApiServiceContext:
     @dataclass(frozen=True, slots=True)
     class _Cache:
         users: dict[
-            UserID | CTX_DEFAULT,
+            UserID,
             UserEntity | None,
         ] = field(init=False, default_factory=dict)
+
         communities: dict[
             CommunityNameStr,
             CommunityEntity | None,
         ] = field(init=False, default_factory=dict)
 
         members: dict[
-            tuple[UserID | CTX_DEFAULT, CommunityNameStr],
+            tuple[UserID, CommunityID],
             MemberEntity | None,
         ] = field(init=False, default_factory=dict)
 
         lists: dict[
-            tuple[CommunityNameStr, ListNameStr],
+            tuple[CommunityID, ListNameStr],
             ListEntity | None,
         ] = field(init=False, default_factory=dict)
 
     _user: UserEntity
 
-    _get_user: t.Callable[[ApiServiceContext, UserID], UserEntity | None]
-    _get_community: t.Callable[
-        [ApiServiceContext, CommunityNameStr],
-        CommunityEntity | None,
-    ]
-    _get_member: t.Callable[
-        [ApiServiceContext, UserID | CTX_DEFAULT, CommunityNameStr],
-        MemberEntity | None,
-    ]
-    _get_list: t.Callable[
-        [ApiServiceContext, CommunityNameStr, ListNameStr],
-        ListEntity | None,
-    ]
+    _user_repository: UserRepository
+    _community_repository: CommunityRepository
+    _member_repository: MemberRepository
+    _list_repository: ListRepository
 
-    _cache: _Cache = field(default_factory=_Cache)
+    _cache: _Cache = field(init=False, default_factory=_Cache)
 
-    @t.overload
-    def user(self, user_lookup: UserCreationDataT | CTX_DEFAULT | UserID, *, optional: t.Literal[True]) -> UserEntity | None:
-        pass
+    def __post_init__(self) -> None:
+        self._cache.users[self._user.user_id] = self._user
 
-    @t.overload
-    def user(self, user_lookup: UserCreationDataT | CTX_DEFAULT | UserID, *, optional: t.Literal[False] = False) -> UserEntity:
-        pass
-
-    def user(self, user_lookup: UserCreationDataT | CTX_DEFAULT | UserID, *, optional: bool = False) -> UserEntity | None:
+    def _resolve_user_id(self, user_lookup: UserCreationDataT | UserID | CTX_DEFAULT) -> UserID:
         if user_lookup is CTX_DEFAULT:
-            return self._user
+            return self._user.user_id
 
-        key = user_lookup if isinstance(user_lookup, int) else user_lookup.user_id
+        if isinstance(user_lookup, int):
+            return user_lookup
+
+        return user_lookup.user_id
+
+    # -- primitives ---------------------------------------------------------
+
+    @t.overload
+    def user(
+        self,
+        user_lookup: UserCreationDataT | UserID | CTX_DEFAULT,
+        *,
+        optional: t.Literal[True],
+    ) -> UserEntity | None: ...
+
+    @t.overload
+    def user(
+        self,
+        user_lookup: UserCreationDataT | UserID | CTX_DEFAULT,
+        *,
+        optional: t.Literal[False] = False,
+    ) -> UserEntity: ...
+
+    def user(
+        self,
+        user_lookup: UserCreationDataT | UserID | CTX_DEFAULT,
+        *,
+        optional: bool = False,
+    ) -> UserEntity | None:
+        key = self._resolve_user_id(user_lookup)
 
         if key not in self._cache.users:
-            self._cache.users[key] = self._get_user(self, key)
+            self._cache.users[key] = self._user_repository.get_by_user_id(key)
 
-        user = self._cache.users[key]
+        entity = self._cache.users[key]
 
-        if user is None and not optional:
+        if entity is None and not optional:
             raise NotFoundByIdExpected(UserEntity, key)
-        
-        return user
-    
+
+        return entity
+
     @t.overload
     def community(
         self,
@@ -296,9 +388,8 @@ class ApiServiceContext:
         optional: bool = False,
     ) -> CommunityEntity | None:
         if community_name not in self._cache.communities:
-            self._cache.communities[community_name] = self._get_community(
-                self,
-                community_name,
+            self._cache.communities[community_name] = self._community_repository.get_by_name(
+                community_name
             )
 
         entity = self._cache.communities[community_name]
@@ -311,8 +402,8 @@ class ApiServiceContext:
     @t.overload
     def member(
         self,
-        user_lookup: UserCreationDataT | UserID,
-        community_name: CommunityNameStr,
+        user_lookup: UserCreationDataT | UserID | CTX_DEFAULT,
+        community: CommunityEntity,
         *,
         optional: t.Literal[True],
     ) -> MemberEntity | None: ...
@@ -320,56 +411,40 @@ class ApiServiceContext:
     @t.overload
     def member(
         self,
-        user_lookup: UserCreationDataT | UserID,
-        community_name: CommunityNameStr,
+        user_lookup: UserCreationDataT | UserID | CTX_DEFAULT,
+        community: CommunityEntity,
         *,
         optional: t.Literal[False] = False,
     ) -> MemberEntity: ...
 
     def member(
         self,
-        user_lookup: UserCreationDataT | UserID,
-        community_name: CommunityNameStr,
+        user_lookup: UserCreationDataT | UserID | CTX_DEFAULT,
+        community: CommunityEntity,
         *,
         optional: bool = False,
     ) -> MemberEntity | None:
-        key = (user_lookup if isinstance(user_lookup, int) else user_lookup.user_id, community_name)
+        user_id = self._resolve_user_id(user_lookup)
+        key = (user_id, community.community_id)
 
-        if user_lookup not in self._cache.members:
-            self._cache.members[key] = self._get_member(
-                self,
-                key[0],
-                community_name,
+        if key not in self._cache.members:
+            self._cache.members[key] = self._member_repository.get_by_user_id_and_community_id(
+                user_id,
+                community.community_id,
             )
 
         entity = self._cache.members[key]
 
         if entity is None and not optional:
-            raise NotFoundByIdExpected(UserEntity, key[0])
+            raise NotFoundByIdExpected(MemberEntity, user_id)
 
         return entity
 
     @t.overload
-    def user_and_member(self, user_lookup: UserID | UserCreationDataT | CTX_DEFAULT, community_name: CommunityNameStr, *, optional: t.Literal[True]) -> tuple[UserEntity , MemberEntity] | None:
-        pass
-
-    @t.overload
-    def user_and_member(self, user_lookup: UserID | UserCreationDataT | CTX_DEFAULT, community_name: CommunityNameStr, *, optional: t.Literal[False] = False) -> tuple[UserEntity , MemberEntity]:
-        pass
-
-    def user_and_member(self, user_lookup: UserID | UserCreationDataT | CTX_DEFAULT, community_name: CommunityNameStr, *, optional: bool = False) -> tuple[UserEntity , MemberEntity] | None:
-        user = self.user(user_lookup, optional=optional)
-
-        if user is None:
-            return None
-        
-        return user, self.member(user, community_name)
-
-    @t.overload
     def list(
         self,
-        user_lookup: t.Any,  # Not needed but here so API is consistent
-        community_name: CommunityNameStr,
+        community: CommunityEntity,
+        member: MemberEntity,  # Not needed but here so API is consistent
         list_name: ListNameStr,
         *,
         optional: t.Literal[True],
@@ -378,8 +453,8 @@ class ApiServiceContext:
     @t.overload
     def list(
         self,
-        user_lookup: t.Any,  # Not needed but here so API is consistent
-        community_name: CommunityNameStr,
+        community: CommunityEntity,
+        member: MemberEntity,  # Not needed but here so API is consistent
         list_name: ListNameStr,
         *,
         optional: t.Literal[False] = False,
@@ -387,20 +462,19 @@ class ApiServiceContext:
 
     def list(
         self,
-        user_lookup: t.Any,  # Not needed but here so API is consistent
-        community_name: CommunityNameStr,
+        community: CommunityEntity,
+        member: MemberEntity,  # Not needed but here so API is consistent
         list_name: ListNameStr,
         *,
         optional: bool = False,
     ) -> ListEntity | None:
-        del user_lookup
+        del member
 
-        key = (community_name, list_name)
+        key = (community.community_id, list_name)
 
         if key not in self._cache.lists:
-            self._cache.lists[key] = self._get_list(
-                self,
-                community_name,
+            self._cache.lists[key] = self._list_repository.get_by_community_id_and_name(
+                community.community_id,
                 list_name,
             )
 
@@ -411,20 +485,75 @@ class ApiServiceContext:
 
         return entity
 
-class UserServiceContextT[UserLookupT: (UserCreationDataT | CTX_DEFAULT, UserID | UserCreationDataT) = UserID | UserCreationDataT](t.Protocol):
+    # -- conveniences (never optional, everything raises) -------------------
+
+    def user_member(
+        self,
+        user_lookup: UserCreationDataT | UserID | CTX_DEFAULT,
+        community: CommunityEntity,
+    ) -> UserAndMember:
+        user = self.user(user_lookup)
+        member = self.member(user_lookup, community)
+        return UserAndMember(user, member)
+
+    def user_community_member(
+        self,
+        user_lookup: UserCreationDataT | UserID | CTX_DEFAULT,
+        community_name: CommunityNameStr,
+    ) -> UserCommunityMember:
+        user = self.user(user_lookup)
+        community = self.community(community_name)
+        member = self.member(user_lookup, community)
+        return UserCommunityMember(user, community, member)
+
+    def user_community_member_list(
+        self,
+        user_lookup: UserCreationDataT | UserID | CTX_DEFAULT,
+        community_name: CommunityNameStr,
+        list_name: ListNameStr,
+    ) -> UserCommunityMemberList:
+        user, community, member = self.user_community_member(user_lookup, community_name)
+        entity = self.list(community, member, list_name)
+        return UserCommunityMemberList(user, community, member, entity)
+
+
+# ---------------------------------------------------------------------------
+# Protocols: one TypeVar per distinct input of every method.
+# Parameter names must match the concrete classes exactly.
+# ---------------------------------------------------------------------------
+
+type DefaultUserLookupT = UserCreationDataT | CTX_DEFAULT
+type DefaultCommunityNameT = CommunityNameStr
+type DefaultListNameT = ListNameStr
+
+
+class UserServiceContextT[
+    UserLookupT = DefaultUserLookupT,
+](t.Protocol):
     @t.overload
-    def user(self, user_lookup: UserLookupT | CTX_DEFAULT, *, optional: t.Literal[True]) -> UserEntity | None: ...
+    def user(
+        self,
+        user_lookup: UserCreationDataT | CTX_DEFAULT | UserLookupT,
+        *,
+        optional: t.Literal[True],
+    ) -> UserEntity | None: ...
 
     @t.overload
-    def user(self, user_lookup: UserLookupT | CTX_DEFAULT, *, optional: t.Literal[False] = False) -> UserEntity: ...
+    def user(
+        self,
+        user_lookup: UserCreationDataT | CTX_DEFAULT | UserLookupT,
+        *,
+        optional: t.Literal[False] = False,
+    ) -> UserEntity: ...
+
 
 class CommunityServiceContextT[
-    CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+    CommunityNameT = DefaultCommunityNameT,
 ](t.Protocol):
     @t.overload
     def community(
         self,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CommunityNameT,
         *,
         optional: t.Literal[False] = False,
     ) -> CommunityEntity: ...
@@ -432,21 +561,20 @@ class CommunityServiceContextT[
     @t.overload
     def community(
         self,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CommunityNameT,
         *,
         optional: t.Literal[True],
     ) -> CommunityEntity | None: ...
 
 
 class MemberServiceContextT[
-    UserLookupT: (UserCreationDataT | CTX_DEFAULT, UserID | UserCreationDataT) = UserID | UserCreationDataT,
-    CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+    UserLookupT = DefaultUserLookupT,
 ](t.Protocol):
     @t.overload
     def member(
         self,
-        user_lookup: UserLookupT,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        user_lookup: UserCreationDataT | CTX_DEFAULT | UserLookupT,
+        community: CommunityEntity,
         *,
         optional: t.Literal[False] = False,
     ) -> MemberEntity: ...
@@ -454,24 +582,22 @@ class MemberServiceContextT[
     @t.overload
     def member(
         self,
-        user_lookup: UserLookupT,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        user_lookup: UserCreationDataT | CTX_DEFAULT | UserLookupT,
+        community: CommunityEntity,
         *,
         optional: t.Literal[True],
     ) -> MemberEntity | None: ...
 
 
 class ListServiceContextT[
-    UserLookupT: (UserCreationDataT | CTX_DEFAULT, UserID | UserCreationDataT) = UserID | UserCreationDataT,
-    CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
-    ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+    ListNameT = DefaultListNameT,
 ](t.Protocol):
     @t.overload
     def list(
         self,
-        user_lookup: UserLookupT,
-        community_name: CommunityNameStr | CommunityDefaultT,
-        list_name: ListNameStr | ListDefaultT,
+        community: CommunityEntity,
+        member: MemberEntity,
+        list_name: ListNameStr | ListNameT,
         *,
         optional: t.Literal[False] = False,
     ) -> ListEntity: ...
@@ -479,26 +605,76 @@ class ListServiceContextT[
     @t.overload
     def list(
         self,
-        user_lookup: UserLookupT,
-        community_name: CommunityNameStr | CommunityDefaultT,
-        list_name: ListNameStr | ListDefaultT,
+        community: CommunityEntity,
+        member: MemberEntity,
+        list_name: ListNameStr | ListNameT,
         *,
         optional: t.Literal[True],
     ) -> ListEntity | None: ...
 
 
-class UserMemberServiceContextT[
-    UserLookupT: (UserCreationDataT | CTX_DEFAULT, UserID | UserCreationDataT) = UserID | UserCreationDataT,
-    CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+class UserCommunityMemberServiceContextT[
+    UserLookupT = DefaultUserLookupT,
+    CommunityNameT = DefaultCommunityNameT,
+](t.Protocol):
+    def user_community_member(
+        self,
+        user_lookup: UserCreationDataT | CTX_DEFAULT | UserLookupT,
+        community_name: CommunityNameStr | CommunityNameT,
+    ) -> UserCommunityMember: ...
+
+
+class UserCommunityMemberListServiceContextT[
+    UserLookupT = DefaultUserLookupT,
+    CommunityNameT = DefaultCommunityNameT,
+    ListNameT = DefaultListNameT,
+](t.Protocol):
+    def user_community_member_list(
+        self,
+        user_lookup: UserCreationDataT | CTX_DEFAULT | UserLookupT,
+        community_name: CommunityNameStr | CommunityNameT,
+        list_name: ListNameStr | ListNameT,
+    ) -> UserCommunityMemberList: ...
+
+
+class GenericServiceContextT[
+    UserLookupT = DefaultUserLookupT,
+    CommunityNameT = DefaultCommunityNameT,
+    ListNameT = DefaultListNameT,
 ](
     UserServiceContextT[UserLookupT],
-    MemberServiceContextT[UserLookupT, CommunityDefaultT],
+    CommunityServiceContextT[CommunityNameT],
+    MemberServiceContextT[UserLookupT],
+    ListServiceContextT[ListNameT],
+    UserCommunityMemberServiceContextT[UserLookupT, CommunityNameT],
+    UserCommunityMemberListServiceContextT[
+        UserLookupT,
+        CommunityNameT,
+        ListNameT,
+    ],
     t.Protocol,
 ):
-    @t.overload
-    def user_and_member(self, user_lookup: CTX_DEFAULT | UserLookupT, community_name: CommunityNameStr | CommunityDefaultT, *, optional: t.Literal[True]) -> tuple[UserEntity , MemberEntity] | None:
-        ...
+    ...
 
-    @t.overload
-    def user_and_member(self, user_lookup: CTX_DEFAULT | UserLookupT, community_name: CommunityNameStr | CommunityDefaultT, *, optional: t.Literal[False] = False) -> tuple[UserEntity , MemberEntity]:
-        ...
+
+type AnyServiceContextT = DiscordServiceContext | ApiServiceContext
+
+
+# ---------------------------------------------------------------------------
+# Assignment checks (pyright only, never called)
+# ---------------------------------------------------------------------------
+
+def _type_check_api(ctx: ApiServiceContext) -> None:
+    _: GenericServiceContextT[
+        UserCreationDataT | CTX_DEFAULT | UserID,
+        CommunityNameStr,
+        ListNameStr,
+    ] = ctx
+
+
+def _type_check_discord(ctx: DiscordServiceContext) -> None:
+    _: GenericServiceContextT[
+        DefaultUserLookupT,
+        CTX_DEFAULT,
+        CTX_DEFAULT,
+    ] = ctx

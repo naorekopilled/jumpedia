@@ -876,7 +876,7 @@ class FieldMappingTransformationService:
 
 @dataclass(frozen=True, slots=True, eq=False)
 class FieldMappingService[
-    CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+    CtxCommunityNameT: (CTX_DEFAULT, t.Never) = t.Never,
     ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
 ]:
     _ctx: AnyServiceContextT
@@ -889,19 +889,19 @@ class FieldMappingService[
     _member_task_repository: MemberTaskRepository
     _task_repository: TaskRepository
 
-    _list_access_service: ListAccessService[CommunityDefaultT, ListDefaultT]
+    _list_access_service: ListAccessService[CtxCommunityNameT, ListDefaultT]
     _field_mapping_extraction_service: FieldMappingExtractionService
     _field_mapping_transformation_service: FieldMappingTransformationService
     _member_existence_service: MemberExistenceService
     _member_task_access_service: MemberTaskAccessService
     _slot_type_service: SlotTypeService
-    _task_access_service: TaskAccessService[CommunityDefaultT, ListDefaultT]
+    _task_access_service: TaskAccessService[CtxCommunityNameT, ListDefaultT]
 
     @t.overload
     def get_info(
         self,
         syn: FieldSlotStr,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr | ListDefaultT,
     ) -> TaskInfo:
         pass
@@ -910,7 +910,7 @@ class FieldMappingService[
     def get_info(
         self,
         syn: FieldSlotStr,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr | ListDefaultT,
         target_user: BasicUserData | CTX_DEFAULT,
     ) -> MemberTaskInfo:
@@ -919,7 +919,7 @@ class FieldMappingService[
     def get_info(
         self,
         syn: FieldSlotStr,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr | ListDefaultT,
         target_user: BasicUserData | CTX_DEFAULT | None = None,
     ) -> TaskInfo | MemberTaskInfo:
@@ -1030,7 +1030,7 @@ class FieldMappingService[
         filter: FilterT | None,
         sort: t.Sequence[tuple[AttributeSynStr, bool]],
         yield_: t.Sequence[AttributeSynStr],
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr | ListDefaultT,
     ) -> frozendict[
         AttributeEntity[TaskAttributeTypeT],
@@ -1044,7 +1044,7 @@ class FieldMappingService[
         filter: FilterT | None,
         sort: t.Sequence[tuple[AttributeSynStr, bool]],
         yield_: t.Sequence[AttributeSynStr],
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr | ListDefaultT,
         target_user: BasicUserData | CTX_DEFAULT,
         missing: t.Literal[False],
@@ -1060,7 +1060,7 @@ class FieldMappingService[
         filter: FilterT | None,
         sort: t.Sequence[tuple[AttributeSynStr, bool]],
         yield_: t.Sequence[AttributeSynStr],
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr | ListDefaultT,
         target_user: BasicUserData | CTX_DEFAULT,
         missing: t.Literal[True],
@@ -1077,7 +1077,7 @@ class FieldMappingService[
         filter: FilterT | None,
         sort: t.Sequence[tuple[AttributeSynStr, bool]],
         yield_: t.Sequence[AttributeSynStr],
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr | ListDefaultT,
         target_user: BasicUserData | CTX_DEFAULT | None = None,
         missing: bool = False,

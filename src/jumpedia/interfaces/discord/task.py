@@ -13,7 +13,7 @@ from jumpedia.infrastructure.utils import expr
 from jumpedia.interfaces.discord import ctx
 from jumpedia.interfaces.discord.base import BaseDiscordInterface
 from jumpedia.interfaces.shared import bindings
-from jumpedia.interfaces.shared.bindings import user_ref
+from jumpedia.interfaces.shared.bindings import user_data
 from jumpedia.interfaces.shared.command import groups
 from jumpedia.interfaces.shared.enums.edit_mode import (
     AliasEditModeInterfaceEnum,
@@ -160,7 +160,7 @@ class TaskDiscordInterface(
     ) -> None:
         info = ctx.services.member_task_query.get_info(
             FieldSlotStr(task_name_or_alias),
-            user_ref.user_data(user),
+            user_data.user_data(user),
             CTX_DEFAULT if list_name is None else ListNameStr(list_name),
         )
 
@@ -185,9 +185,10 @@ class TaskDiscordInterface(
     ) -> None:
         member, task = ctx.services.member_task.give_to_user(
             FieldSlotStr(task_name_or_alias),
+            CTX_DEFAULT,
             CTX_DEFAULT if list_name is None else ListNameStr(list_name),
             bindings.mapping.field_mapping(user_field_mapping_dsl),
-            user_ref.user_data(user),
+            user_data.user_data(user),
         )
 
         await messages.success(
@@ -208,7 +209,7 @@ class TaskDiscordInterface(
         member, task = ctx.services.member_task.take_from_user(
             FieldSlotStr(task_name_or_alias),
             CTX_DEFAULT if list_name is None else ListNameStr(list_name),
-            user_ref.user_data(user),
+            user_data.user_data(user),
         )
 
         await messages.success(
@@ -231,7 +232,7 @@ class TaskDiscordInterface(
         member, task = ctx.services.member_task.edit_member_field_mapping(
             bindings.mapping.field_mapping(new_user_field_mapping),
             FieldMappingEditMode(edit_mode.value),
-            user_ref.user_data(user),
+            user_data.user_data(user),
             FieldSlotStr(task_name_or_alias),
             CTX_DEFAULT,
             CTX_DEFAULT if list_name is None else ListNameStr(list_name),
@@ -419,7 +420,7 @@ class TaskDiscordInterface(
         await _run_bulk(
             ctx,
             lambda: ctx.services.member_task_prepare.bulk_give_to_user(
-                user_ref.user_data(user), lines
+                user_data.user_data(user), lines
             ),
             lambda prepared: ctx.services.member_task.bulk_give_to_user(prepared[0]),
             lambda _: t"Are you sure you want to give {F.string(str(len(lines)), embedded=False)} {F.format(Concept.TASK, plural=True)}?",
@@ -446,7 +447,7 @@ class TaskDiscordInterface(
         await _run_bulk(
             ctx,
             lambda: ctx.services.member_task_prepare.bulk_take_from_user(
-                user_ref.user_data(user), lines
+                user_data.user_data(user), lines
             ),
             lambda prepared: ctx.services.member_task.bulk_take_from_user(prepared[0]),
             lambda _: t"Are you sure you want to take {F.string(str(len(lines)), embedded=False)} {F.format(Concept.TASK, plural=True)}?",
@@ -481,7 +482,7 @@ class TaskDiscordInterface(
         await _run_bulk(
             ctx,
             lambda: ctx.services.member_task_prepare.bulk_edit_member_field_mapping(
-                FieldMappingEditMode(edit_mode.value), user_ref.user_data(user), lines
+                FieldMappingEditMode(edit_mode.value), user_data.user_data(user), lines
             ),
             lambda prepared: ctx.services.member_task.bulk_edit_member_field_mapping(
                 prepared[0]
@@ -541,7 +542,7 @@ class TasksDiscordInterface(
             bindings.filter.filter(filter_dsl),
             bindings.sort.sorts(sort_dsl),
             bindings.sequence.yield_(yield_dsl_sequence),
-            user_ref.user_data(user),
+            user_data.user_data(user),
             CTX_DEFAULT if list_name is None else ListNameStr(list_name),
         )
 
@@ -571,7 +572,7 @@ class TasksDiscordInterface(
             bindings.filter.filter(filter_dsl),
             bindings.sort.sorts(sort_dsl),
             bindings.sequence.yield_(yield_dsl_sequence),
-            user_ref.user_data(user),
+            user_data.user_data(user),
             CTX_DEFAULT if list_name is None else ListNameStr(list_name),
         )
 

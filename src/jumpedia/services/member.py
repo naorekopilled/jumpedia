@@ -17,11 +17,12 @@ from jumpedia.repositories.dtos.user import UserInsert
 from jumpedia.repositories.list import ListRepository
 
 lazy from jumpedia.repositories.member import MemberRepository
-lazy from jumpedia.services.community import CommunityAccessService
 lazy from jumpedia.services.contexts import (
     AnyServiceContextT,
     ApiServiceContext,
-    DiscordServiceContext,
+    DiscordServiceContext, CommunityServiceContextT,
+    GenericServiceContextT,
+    UserCreationDataT,
 )
 from jumpedia.services.dtos.member import (
     BasicMemberData,
@@ -40,28 +41,37 @@ lazy from jumpedia.services.user import UserExistenceService
 
 
 @dataclass(frozen=True, slots=True, eq=False)
-class MemberService[CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
-    _ctx: AnyServiceContextT
+class MemberService[
+    CtxUserLookupT,
+    CtxCommunityNameT,
+    CtxListNameT,
+]:
+    _ctx: GenericServiceContextT[
+        CtxUserLookupT,
+        CtxCommunityNameT,
+        CtxListNameT,
+    ]
     _member_repository: MemberRepository
 
-    _list_access_service: (
-        ListAccessService[CommunityDefaultT, CTX_DEFAULT]
-        | ListAccessService[CommunityDefaultT, t.Never]
-    )
     _member_access_service: MemberAccessService
     _member_existence_service: MemberExistenceService
     _permission_service: PermissionService
-    _user_existence_service: UserExistenceService
 
     def edit_community_rank(
         self,
-        user: BasicUserData,
+        community_name: CommunityNameStr | CtxCommunityNameT,
+        target_user: BasicUserData,
         community_rank: CommunityRank,
     ) -> CommunityRankEdited:
+        actor_user, community, actor_member = self._ctx.user_community_member(CTX_DEFAULT, community_name)
+
         target_member = self._member_existence_service.get_or_create(
-            MemberData(user, self._ctx.community().community_id)
+            MemberData(target_user, community.community_id)
         )
+        
         self._permission_service.ensure_actor_member_can_set_community_rank_for_target_member(
+            actor_user=actor_user,
+            actor_member=actor_member,
             target_member=target_member,
             community_rank=community_rank,
         )
@@ -74,7 +84,7 @@ class MemberService[CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
 
     def edit_selected_list(
         self,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr | None,
         user: BasicUserData | CTX_DEFAULT,
     ) -> SelectedListEdited:
@@ -82,11 +92,12 @@ class MemberService[CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
 
         if list_name is None:
             lst = None
+            community = self._ctx.community(community_name)
         else:
-            _, lst = self._list_access_service.get_convenient(community_name, list_name)
-
+            _, community, _, lst = self._ctx.user_community_member_list(CTX_DEFAULT, community_name, list_name)
+            
         target_member = self._member_access_service.get_target_member_if_actor_member_is_permitted_to_act_for_others(
-            user
+            community, user
         )
 
         updated_member = self._member_repository.update_selected_list(
@@ -98,8 +109,8 @@ class MemberService[CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
-class MemberQueryService:
-    _ctx: AnyServiceContextT
+class MemberQueryService[CtxCommunityNameT: (CTX_DEFAULT, t.Never) = t.Never]:
+    _ctx: GenericServiceContextT[t.Never, CtxCommunityNameT, t.Never]
 
     _community_repository: CommunityRepository
     _list_repository: ListRepository
@@ -109,10 +120,12 @@ class MemberQueryService:
     _user_existence_service: UserExistenceService
 
     def get_user_and_member_info(
-        self, user: BasicUserData | CTX_DEFAULT
+        self, 
+        community_name: CommunityNameStr | CtxCommunityNameT,
+        user: BasicUserData | CTX_DEFAULT
     ) -> UserAndMemberInfo:
         user_entity = (
-            self._ctx.user()
+            self._ctx.user(user)
             if user is CTX_DEFAULT
             else self._user_existence_service.get_or_create(
                 UserData(user.user_id, user.name)
@@ -127,7 +140,7 @@ class MemberQueryService:
             else self._ctx.server_rank()
         )
 
-        community_entity = self._ctx.community(optional=True)
+        community_entity = self._ctx.community(community_name, optional=True)
 
         member_info: MemberInfo | None = None
 
@@ -157,28 +170,28 @@ class MemberQueryService:
 
 @dataclass(frozen=True, slots=True, eq=False)
 class MemberAccessService:
-    _ctx: UserServiceCon
+    _ctx: GenericServiceContextT
 
     _member_existence_service: MemberExistenceService
     _permission_service: PermissionService
 
     def get_target_member_if_actor_member_is_permitted_to_act_for_others(
-        self, target_user: BasicUserData | CTX_DEFAULT
+        self, community: CommunityEntity, target_user: BasicUserData | CTX_DEFAULT
     ) -> MemberEntity:
         # Target user is actor
         if (
             target_user is CTX_DEFAULT
-            or target_user.user_id == self._ctx.user().user_id
+            or target_user.user_id == self._ctx.user(CTX_DEFAULT).user_id
         ):
-            return self._ctx.member()
+            return self._ctx.member(target_user, community)
 
         # Create users eagerly
-        self._ctx.user()
+        actor_user = self._ctx.user(CTX_DEFAULT)
 
-        self._permission_service.ensure_actor_can_act_for_other_members()
+        self._permission_service.ensure_actor_can_act_for_other_members(actor_user, self._ctx.member(CTX_DEFAULT, community))
 
         return self._member_existence_service.get_or_create(
-            MemberData(target_user, self._ctx.community().community_id)
+            MemberData(target_user, community.community_id)
         )
 
 

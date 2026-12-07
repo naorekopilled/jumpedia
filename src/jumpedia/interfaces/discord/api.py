@@ -5,7 +5,7 @@ from jumpedia.domain.enums.concept import Concept
 from jumpedia.domain.value_objects.community import CommunityNameStr
 from jumpedia.interfaces.discord import ctx
 from jumpedia.interfaces.discord.base import BaseDiscordInterface
-from jumpedia.interfaces.shared.bindings import user_ref
+from jumpedia.interfaces.shared.bindings import user_data
 from jumpedia.interfaces.shared.command import groups
 from jumpedia.interfaces.shared.message import messages
 from jumpedia.interfaces.shared.message.formatting import F
@@ -23,7 +23,7 @@ class ApiDiscordInterface(
         self, ctx: ctx.DiscordInterfaceContext, community_name: str, user: discord.User
     ) -> None:
         member, api_key = ctx.services.api.create_key(
-            CommunityNameStr(community_name), user_ref.user_data(user)
+            CommunityNameStr(community_name), user_data.user_data(user)
         )
 
         await messages.success(
@@ -39,7 +39,7 @@ class ApiDiscordInterface(
         self, ctx: ctx.DiscordInterfaceContext, community_name: str, user: discord.User
     ) -> None:
         member = ctx.services.api.delete_key(
-            CommunityNameStr(community_name), user_ref.user_data(user)
+            CommunityNameStr(community_name), user_data.user_data(user)
         )
 
         await messages.success(

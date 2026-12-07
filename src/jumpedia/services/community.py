@@ -28,8 +28,12 @@ lazy from jumpedia.repositories.task import TaskRepository
 lazy from jumpedia.services.contexts import (
     AnyServiceContextT,
     ApiServiceContext,
+    DefaultCommunityNameT,
+    DefaultListNameT,
+    DefaultUserLookupT,
     GenericServiceContextT,
     DiscordServiceContext,
+    UserCreationDataT,
 )
 from jumpedia.services.dtos.community import (
     CommunityInfo,
@@ -46,19 +50,27 @@ from jumpedia.services.user import UserExistenceService
 
 
 @dataclass(frozen=True, slots=True, eq=False)
-class CommunityService[CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
-    _ctx: AnyServiceContextT
+class CommunityService[
+    CtxUserLookupT,
+    CtxCommunityNameT,
+    CtxListNameT,
+]:
+    _ctx: GenericServiceContextT[
+        CtxUserLookupT,
+        CtxCommunityNameT,
+        CtxListNameT,
+    ]
 
     _community_repository: CommunityRepository
     _server_repository: ServerRepository
 
     _list_access_service: (
-        ListAccessService[CommunityDefaultT, CTX_DEFAULT]
-        | ListAccessService[CommunityDefaultT, t.Never]
+        ListAccessService[CTX_DEFAULT]
+        | ListAccessService[t.Never]
     )
     _list_service: (
-        ListService[CommunityDefaultT, CTX_DEFAULT]
-        | ListService[CommunityDefaultT, t.Never]
+        ListService[CommunityNameT, CTX_DEFAULT]
+        | ListService[CommunityNameT, t.Never]
     )
     _member_access_service: MemberAccessService
     _member_existence_service: MemberExistenceService
@@ -71,7 +83,7 @@ class CommunityService[CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
         owner: BasicUserData,
         limits: CommunityLimits,
     ) -> CommunityEntity:
-        self._permission_service.ensure_meta_rank(MetaRank.ADMINISTRATOR)
+        self._permission_service.ensure_meta_rank(self._ctx.user(CTX_DEFAULT), MetaRank.ADMINISTRATOR)
 
         existing = self._community_repository.get_by_name(name)
 
@@ -80,14 +92,14 @@ class CommunityService[CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
 
         del existing
 
-        match self._ctx:
+        match t.cast(AnyServiceContextT, self._ctx):
             case ApiServiceContext():
                 community = self._community_repository.create(
                     CommunityInsert(name, limits)
                 )
 
             case DiscordServiceContext() as ctx:
-                existing = self._ctx.community(optional=True)
+                existing = ctx.community(CTX_DEFAULT, optional=True)
 
                 if existing is not None:
                     raise ServerAlreadyConnectedToACommunity(ctx._server_id, existing)
@@ -98,10 +110,10 @@ class CommunityService[CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
                     CommunityInsert(name, limits)
                 )
 
-                self._server_repository.link(community, self._ctx._server_id)
+                self._server_repository.link(community, ctx._server_id)
 
             case _:
-                t.assert_never(self._ctx)
+                assert False
 
         self._member_existence_service.get_or_create(
             MemberData(
@@ -130,34 +142,33 @@ class CommunityService[CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
     @t.overload
     def edit_default_selected_list(
         self,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr,
     ) -> tuple[CommunityEntity, ListEntity]:
         pass
 
     @t.overload
     def edit_default_selected_list(
-        self, community_name: CommunityNameStr | CommunityDefaultT, list_name: None
+        self, community_name: CommunityNameStr | CtxCommunityNameT, list_name: None
     ) -> tuple[CommunityEntity, None]:
         pass
 
     def edit_default_selected_list(
         self,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr | None,
     ) -> tuple[CommunityEntity, ListEntity | None]:
-        self._permission_service.ensure_community_rank(CommunityRank.ADMINISTRATOR)
+        user, community, member = self._ctx.user_community_member(CTX_DEFAULT, community_name)
+
+        self._permission_service.ensure_community_rank(user, member, CommunityRank.ADMINISTRATOR)
 
         community: CommunityEntity
         lst: ListEntity | None
 
         if list_name is None:
-            community = self._ctx.community()
             lst = None
         else:
-            community, lst = self._list_access_service.get_convenient(
-                community_name, list_name
-            )
+            lst = self._ctx.list(community, member, list_name)
 
         self._community_repository.update_default_selected_list_id(
             community.community_id, None if lst is None else lst.list_id
@@ -167,22 +178,38 @@ class CommunityService[CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
-class CommunityPrepareService:
-    _ctx: AnyServiceContextT
+class CommunityPrepareService[
+    CtxUserLookupT,
+    CtxCommunityNameT,
+    CtxListNameT,
+]:
+    _ctx: GenericServiceContextT[
+        CtxUserLookupT,
+        CtxCommunityNameT,
+        CtxListNameT,
+    ]
 
     _permission_service: PermissionService
 
-    def delete(self) -> tuple[PreparedDeleteCommunity, CommunityEntity]:
-        self._permission_service.ensure_community_rank(CommunityRank.OWNER)
+    def delete(self, community_name: CommunityNameStr | CtxCommunityNameT) -> tuple[PreparedDeleteCommunity, CommunityEntity]:
+        user, community, member = self._ctx.user_community_member(CTX_DEFAULT, community_name)
 
-        community = self._ctx.community()
+        self._permission_service.ensure_community_rank(user, member, CommunityRank.OWNER)
 
         return PreparedDeleteCommunity(community.community_id), community
 
 
 @dataclass(frozen=True, slots=True, eq=False)
-class CommunityQueryService[CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never]:
-    _ctx: GenericServiceContextT[CommunityDefaultT]
+class CommunityQueryService[
+    CtxUserLookupT,
+    CtxCommunityNameT,
+    CtxListNameT,
+]:
+    _ctx: GenericServiceContextT[
+        CtxUserLookupT,
+        CtxCommunityNameT,
+        CtxListNameT,
+    ]
 
     _community_repository: CommunityRepository
     _list_repository: ListRepository
@@ -190,7 +217,7 @@ class CommunityQueryService[CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never]
     _task_repository: TaskRepository
 
     def get_info(
-        self, community_name: CommunityNameStr | CommunityDefaultT
+        self, community_name: CommunityNameStr | CtxCommunityNameT
     ) -> CommunityInfo:
         community = self._ctx.community(community_name)
 

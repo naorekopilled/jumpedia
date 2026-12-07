@@ -73,10 +73,10 @@ lazy from jumpedia.services.list import ListAccessService
 
 @dataclass(frozen=True, slots=True, eq=False)
 class TaskService[
-    CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+    CtxCommunityNameT: (CTX_DEFAULT, t.Never) = t.Never,
     ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
 ]:
-    _ctx: UserMemberServiceContextT[UserCreationDataT, CommunityDefaultT]
+    _ctx: UserMemberServiceContextT[UserCreationDataT, CtxCommunityNameT]
     _attribute_repository: AttributeRepository
     _collection_entry_repository: CollectionEntryRepository
     _field_slot_repository: FieldSlotRepository
@@ -84,15 +84,15 @@ class TaskService[
 
     _edit_mode_service: EditModeService
     _field_mapping_build_service: FieldMappingBuildService
-    _list_access_service: ListAccessService[CommunityDefaultT, ListDefaultT]
+    _list_access_service: ListAccessService[CtxCommunityNameT, ListDefaultT]
     _permission_service: PermissionService
     _strs_service: StrsService
-    _task_access_service: TaskAccessService[CommunityDefaultT, ListDefaultT]
+    _task_access_service: TaskAccessService[CtxCommunityNameT, ListDefaultT]
 
     def create(
         self,
         task_name: FieldSlotStr,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr,
         aliases: t.Sequence[FieldSlotStr],
         field_mapping: RawFieldMappingT,
@@ -103,7 +103,7 @@ class TaskService[
         )
 
         # --- Verify Rank --- #
-        self._permission_service.ensure_community_rank(*self._ctx.user_and_member(CTX_DEFAULT, community_name), CommunityRank.HELPER)
+        self._permission_service.ensure_community_rank(*self._ctx.user_member(CTX_DEFAULT, community_name), CommunityRank.HELPER)
 
         # --- Verify Limits And Syn Uniqueness --- #
         self._task_access_service.verify_new_task(
@@ -173,14 +173,14 @@ class TaskService[
         self,
         task_name: FieldSlotStr,
         new_name: FieldSlotStr,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr,
     ) -> FieldSlotStr:
         _, lst, task = self._task_access_service.get_convenient(
             community_name, list_name, task_name, True
         )
 
-        self._permission_service.ensure_community_rank(*self._ctx.user_and_member(CTX_DEFAULT, community_name, optional=False), CommunityRank.MODERATOR)
+        self._permission_service.ensure_community_rank(*self._ctx.user_member(CTX_DEFAULT, community_name, optional=False), CommunityRank.MODERATOR)
 
         self._task_access_service.verify_new_name(
             task,
@@ -197,14 +197,14 @@ class TaskService[
         new_aliases: tuple[FieldSlotStr, ...],
         edit_mode: AliasEditMode,
         task_name: FieldSlotStr,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr,
     ) -> TaskEntity:
         community, lst, task = self._task_access_service.get_convenient(
             community_name, list_name, task_name, True
         )
 
-        self._permission_service.ensure_community_rank(*self._ctx.user_and_member(CTX_DEFAULT, community_name, optional=False), CommunityRank.MODERATOR)
+        self._permission_service.ensure_community_rank(*self._ctx.user_member(CTX_DEFAULT, community_name, optional=False), CommunityRank.MODERATOR)
 
         current_aliases = self._task_repository.get_aliases_by_task_id(task.task_id)
         new_aliases = self._task_access_service.get_new_aliases(
@@ -236,14 +236,14 @@ class TaskService[
         new_field_mapping: RawFieldMappingT,
         edit_mode: FieldMappingEditMode,
         task_name: FieldSlotStr,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr,
     ) -> TaskEntity:
         _, lst, task = self._task_access_service.get_convenient(
             community_name, list_name, task_name, True
         )
 
-        self._permission_service.ensure_community_rank(*self._ctx.user_and_member(CTX_DEFAULT, community_name, optional=False), CommunityRank.MODERATOR)
+        self._permission_service.ensure_community_rank(*self._ctx.user_member(CTX_DEFAULT, community_name, optional=False), CommunityRank.MODERATOR)
 
         ATTRIBUTE_TYPES: t.Final = AttributeType.TASK.as_set()
         ATTRIBUTE_KINDS: t.Final = AttributeKind.NONE_KINDED
@@ -353,10 +353,10 @@ class TaskService[
 
 @dataclass(frozen=True, slots=True, eq=False)
 class TaskPrepareService[
-    CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+    CtxCommunityNameT: (CTX_DEFAULT, t.Never) = t.Never,
     ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
 ]:
-    _ctx: UserMemberServiceContextT[UserCreationDataT, CommunityDefaultT]
+    _ctx: UserMemberServiceContextT[UserCreationDataT, CtxCommunityNameT]
 
     _attribute_repository: AttributeRepository
     _collection_entry_repository: CollectionEntryRepository
@@ -364,22 +364,22 @@ class TaskPrepareService[
     _task_repository: TaskRepository
 
     _field_mapping_build_service: FieldMappingBuildService
-    _list_access_service: ListAccessService[CommunityDefaultT, ListDefaultT]
+    _list_access_service: ListAccessService[CtxCommunityNameT, ListDefaultT]
     _permission_service: PermissionService
     _strs_service: StrsService
-    _task_access_service: TaskAccessService[CommunityDefaultT, ListDefaultT]
+    _task_access_service: TaskAccessService[CtxCommunityNameT, ListDefaultT]
 
     def delete(
         self,
         task_name: FieldSlotStr,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr,
     ) -> tuple[PreparedDeleteTask, ListEntity, TaskEntity]:
         _, lst, task = self._task_access_service.get_convenient(
             community_name, list_name, task_name, True
         )
 
-        self._permission_service.ensure_community_rank(*self._ctx.user_and_member(CTX_DEFAULT, community_name), CommunityRank.MODERATOR)
+        self._permission_service.ensure_community_rank(*self._ctx.user_member(CTX_DEFAULT, community_name), CommunityRank.MODERATOR)
 
         return PreparedDeleteTask(task.task_id), lst, task
 
@@ -391,7 +391,7 @@ class TaskPrepareService[
 
     def bulk_create(
         self,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         lines: t.Sequence[
             BulkLine[
                 FieldSlotStr,
@@ -470,7 +470,7 @@ class TaskPrepareService[
 
     def bulk_edit_name(
         self,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         lines: t.Sequence[BulkLine[FieldSlotStr, FieldSlotStr, ListNameStr]],
     ) -> PreparedBulkEditTaskNames:
         # --- Get Data --- #
@@ -527,7 +527,7 @@ class TaskPrepareService[
 
     def bulk_edit_aliases(
         self,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         edit_mode: AliasEditMode,
         lines: t.Sequence[
             BulkLine[FieldSlotStr, tuple[FieldSlotStr, ...], ListNameStr]
@@ -590,7 +590,7 @@ class TaskPrepareService[
 
     def bulk_edit_field_mapping(
         self,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         edit_mode: FieldMappingEditMode,
         lines: t.Sequence[BulkLine[FieldSlotStr, ListNameStr, RawFieldMappingT]],
     ) -> PreparedBulkEditTaskFieldMappings:
@@ -661,7 +661,7 @@ class TaskPrepareService[
         )
 
     def _get_lists(
-        self, community_name: CommunityNameStr | CommunityDefaultT, list_names: t.Collection[ListNameStr], rank: CommunityRank
+        self, community_name: CommunityNameStr | CtxCommunityNameT, list_names: t.Collection[ListNameStr], rank: CommunityRank
     ) -> tuple[
         CommunityEntity, dict[ListNameStr | ListDefaultT, ListEntity], set[ListID]
     ]:
@@ -669,22 +669,22 @@ class TaskPrepareService[
 
         community, lists = self._list_access_service.get_convenient_many(list_names)
 
-        self._permission_service.ensure_community_rank(*self._ctx.user_and_member(CTX_DEFAULT, community_name), rank)
+        self._permission_service.ensure_community_rank(*self._ctx.user_member(CTX_DEFAULT, community_name), rank)
 
         return (community, lists, {lst.list_id for lst in lists.values()})
 
 
 @dataclass(frozen=True, slots=True, eq=False)
 class TaskQueryService[
-    CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+    CtxCommunityNameT: (CTX_DEFAULT, t.Never) = t.Never,
     ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
 ]:
-    _field_mapping_service: FieldMappingService[CommunityDefaultT, ListDefaultT]
+    _field_mapping_service: FieldMappingService[CtxCommunityNameT, ListDefaultT]
 
     def get_info(
         self,
         syn: FieldSlotStr,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr | ListDefaultT,
     ) -> TaskInfo:
         return self._field_mapping_service.get_info(syn, community_name, list_name)
@@ -694,7 +694,7 @@ class TaskQueryService[
         filter: FilterT | None,
         sort: t.Sequence[tuple[AttributeSynStr, bool]],
         yield_: t.Sequence[AttributeSynStr],
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr | ListDefaultT,
     ) -> frozendict[
         AttributeEntity[TaskAttributeTypeT],
@@ -707,13 +707,13 @@ class TaskQueryService[
 
 @dataclass(frozen=True, slots=True, eq=False)
 class TaskAccessService[
-    CommunityDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+    CtxCommunityNameT: (CTX_DEFAULT, t.Never) = t.Never,
     ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
 ]:
     _task_repository: TaskRepository
 
     _edit_mode_service: EditModeService
-    _list_access_service: ListAccessService[CommunityDefaultT, ListDefaultT]
+    _list_access_service: ListAccessService[CtxCommunityNameT, ListDefaultT]
     _strs_service: StrsService
 
     def get_by_list_and_name_or_raise(
@@ -882,7 +882,7 @@ class TaskAccessService[
 
     def get_convenient(
         self,
-        community_name: CommunityNameStr | CommunityDefaultT,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr | ListDefaultT,
         task_syn: FieldSlotStr,
         task_only_by_name: bool,
