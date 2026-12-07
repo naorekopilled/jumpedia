@@ -64,14 +64,16 @@ class CommunityService[
     _community_repository: CommunityRepository
     _server_repository: ServerRepository
 
-    _list_access_service: (
-        ListAccessService[CTX_DEFAULT]
-        | ListAccessService[t.Never]
-    )
-    _list_service: (
-        ListService[CommunityNameT, CTX_DEFAULT]
-        | ListService[CommunityNameT, t.Never]
-    )
+    _list_access_service: ListAccessService[
+    CtxUserLookupT,
+    CtxCommunityNameT,
+    CtxListNameT,
+]
+    _list_service: ListService[
+    CtxUserLookupT,
+    CtxCommunityNameT,
+    CtxListNameT,
+]
     _member_access_service: MemberAccessService
     _member_existence_service: MemberExistenceService
     _permission_service: PermissionService
@@ -92,13 +94,15 @@ class CommunityService[
 
         del existing
 
-        match t.cast(AnyServiceContextT, self._ctx):
+        ctx = t.cast(AnyServiceContextT, self._ctx)
+
+        match ctx:
             case ApiServiceContext():
                 community = self._community_repository.create(
                     CommunityInsert(name, limits)
                 )
 
-            case DiscordServiceContext() as ctx:
+            case DiscordServiceContext():
                 existing = ctx.community(CTX_DEFAULT, optional=True)
 
                 if existing is not None:
@@ -113,7 +117,7 @@ class CommunityService[
                 self._server_repository.link(community, ctx._server_id)
 
             case _:
-                assert False
+                t.assert_never(ctx)
 
         self._member_existence_service.get_or_create(
             MemberData(
@@ -127,6 +131,7 @@ class CommunityService[
         )
 
         default_selected_list_id = self._list_service.create(
+            community.name,
             ListNameStr("Main")
         ).list_id
 

@@ -130,7 +130,7 @@ class ListPrepareService[
     ) -> tuple[PreparedDeleteList, CommunityEntity, ListEntity]:
         actor_user, community, actor_member, lst = self._ctx.user_community_member_list(CTX_DEFAULT, community_name, name)
 
-        self._permission_service.ensure_community_rank(user, member, CommunityRank.ADMINISTRATOR)
+        self._permission_service.ensure_community_rank(actor_user, actor_member, CommunityRank.ADMINISTRATOR)
 
         return PreparedDeleteList(lst.list_id), community, lst
 
@@ -214,19 +214,18 @@ class ListAccessService[
 
     _list_repository: ListRepository
 
-    def get_convenient_many(
-        self, community_name: CommunityNameStr | CtxCommunityNameT, list_names: t.Collection[ListNameStr | CtxListNameT]
-    ) -> tuple[CommunityEntity, dict[ListNameStr | CtxListNameT, ListEntity]]:
+    def get_many(
+        self, community: CommunityEntity, actor_member: MemberEntity, list_names: t.Collection[ListNameStr | CtxListNameT]
+    ) -> dict[ListNameStr | CtxListNameT, ListEntity]:
         """Every named list in one query. A name without a list is left out, so the
         line naming it can fail with `get_named_or_raise`.
         """
 
         res: dict[ListNameStr | CtxListNameT, ListEntity] = {}
 
-        if CTX_DEFAULT in list_names:
-            res[CTX_DEFAULT] = self._ctx.list()
-
-        community = self._ctx.community(community_name)
+        for lst in list_names:
+            if not isinstance(lst, ListNameStr):
+                res[lst] = self._ctx.list(community, actor_member, lst)
 
         list_name_to_entity = self._list_repository.get_by_community_and_names(
             community.community_id,
@@ -235,7 +234,7 @@ class ListAccessService[
 
         res.update(list_name_to_entity.items())
 
-        return (community, res)
+        return res
 
     def get_named_or_raise(
         self,

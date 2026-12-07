@@ -86,7 +86,6 @@ class AttributeService[
     _attribute_access_service: AttributeAccessService
     _collection_build_service: CollectionBuildService
     _edit_mode_service: EditModeService
-    _list_access_service: ListAccessService[CtxCommunityNameT, ListDefaultT]
     _permission_service: PermissionService
     _strs_service: StrsService
 
@@ -100,11 +99,9 @@ class AttributeService[
         aliases: tuple[AttributeSynStr, ...],
         collection: AbstractCollectionT,
     ) -> AttributeEntity[T]:
-        community, lst = self._list_access_service.get_convenient(
-            community_name, list_name
-        )
+        actor_user, community, actor_member, lst = self._ctx.user_community_member_list(CTX_DEFAULT, community_name, list_name)
 
-        self._permission_service.ensure_community_rank(CommunityRank.ADMINISTRATOR)
+        self._permission_service.ensure_community_rank(actor_user, actor_member, CommunityRank.ADMINISTRATOR)
 
         attr_count = self._attribute_repository.count_by_list(lst.list_id)
         logger.debug(f"{attr_count=}")
@@ -159,11 +156,11 @@ class AttributeService[
         community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr,
     ) -> AttributeSynStr:
-        _, lst, attr = self._attribute_access_service.get_convenient(
-            community_name, list_name, current_name, True
-        )
+        actor_user, _, actor_member, lst = self._ctx.user_community_member_list(CTX_DEFAULT, community_name, list_name)
 
-        self._permission_service.ensure_community_rank(CommunityRank.ADMINISTRATOR)
+        self._permission_service.ensure_community_rank(actor_user, actor_member, CommunityRank.ADMINISTRATOR)
+
+        attr = self._attribute_access_service.get_by_list_and_name_or_raise(lst, current_name)
 
         # Exactly equal (real matches, not just norm)
         if attr.name.real == new_name.real:
@@ -195,11 +192,11 @@ class AttributeService[
         list_name: ListNameStr,
         edit_mode: AliasEditMode,
     ) -> AttributeEntity:
-        community, lst, attr = self._attribute_access_service.get_convenient(
-            community_name, list_name, name, True
-        )
+        actor_user, community, actor_member, lst = self._ctx.user_community_member_list(CTX_DEFAULT, community_name, list_name)
+        
+        self._permission_service.ensure_community_rank(actor_user, actor_member, CommunityRank.ADMINISTRATOR)
 
-        self._permission_service.ensure_community_rank(CommunityRank.ADMINISTRATOR)
+        attr = self._attribute_access_service.get_by_list_and_name_or_raise(lst, name)
 
         self._strs_service.validate_unique_aliases(new_aliases, Concept.ATTRIBUTE)
 
@@ -261,11 +258,11 @@ class AttributeService[
     ) -> AttributeEntity:
         logger.info(f"--- {self.edit_min_and_max_slot_count.__qualname__} ---")
 
-        community, lst, attr = self._attribute_access_service.get_convenient(
-            community_name, list_name, name, True
-        )
+        actor_user, community, actor_member, lst = self._ctx.user_community_member_list(CTX_DEFAULT, community_name, list_name)
+        
+        self._permission_service.ensure_community_rank(actor_user, actor_member, CommunityRank.ADMINISTRATOR)
 
-        self._permission_service.ensure_community_rank(CommunityRank.ADMINISTRATOR)
+        attr = self._attribute_access_service.get_by_list_and_name_or_raise(lst, name)
 
         logger.info(attr.kind)
 
@@ -351,9 +348,9 @@ class AttributeService[
         community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr,
     ) -> ListEntity:
-        _, lst = self._list_access_service.get_convenient(community_name, list_name)
+        actor_user, _, actor_member, lst = self._ctx.user_community_member_list(CTX_DEFAULT, community_name, list_name)
 
-        self._permission_service.ensure_community_rank(CommunityRank.ADMINISTRATOR)
+        self._permission_service.ensure_community_rank(actor_user, actor_member, CommunityRank.ADMINISTRATOR)
 
         name_to_attr = {
             attr.name: attr
@@ -393,11 +390,11 @@ class AttributeService[
         new_collection: AbstractCollectionT,
         edit_mode: CollectionEditMode,
     ) -> AttributeEntity:
-        community, lst, attr = self._attribute_access_service.get_convenient(
-            community_name, list_name, name, True
-        )
+        actor_user, community, actor_member, lst = self._ctx.user_community_member_list(CTX_DEFAULT, community_name, list_name)
 
-        self._permission_service.ensure_community_rank(CommunityRank.ADMINISTRATOR)
+        self._permission_service.ensure_community_rank(actor_user, actor_member, CommunityRank.ADMINISTRATOR)
+
+        attr = self._attribute_access_service.get_by_list_and_name_or_raise(lst, name)
 
         if attr.kind is not AttributeKind.NONE:
             raise NotDoableForKindedAttribute(attr)
@@ -541,11 +538,18 @@ class AttributeService[
 
 
 @dataclass(frozen=True, slots=True, eq=False)
-class AttributePrepareService[CtxCommunityNameT: (CTX_DEFAULT, t.Never) = t.Never]:
-    _attribute_access_service: (
-        AttributeAccessService[CtxCommunityNameT, CTX_DEFAULT]
-        | AttributeAccessService[CtxCommunityNameT, t.Never]
-    )
+class AttributePrepareService[
+    CtxUserLookupT,
+    CtxCommunityNameT,
+    CtxListNameT,
+]:
+    _ctx: GenericServiceContextT[
+    CtxUserLookupT,
+    CtxCommunityNameT,
+    CtxListNameT,
+]
+
+    _attribute_access_service: AttributeAccessService
     _permission_service: PermissionService
 
     def delete(
@@ -554,11 +558,11 @@ class AttributePrepareService[CtxCommunityNameT: (CTX_DEFAULT, t.Never) = t.Neve
         community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr,
     ) -> tuple[PreparedDeleteAttribute, ListEntity, AttributeEntity]:
-        _, lst, attr = self._attribute_access_service.get_convenient(
-            community_name, list_name, name, True
-        )
+        actor_user, _, actor_member, lst = self._ctx.user_community_member_list(CTX_DEFAULT, community_name, list_name)
 
-        self._permission_service.ensure_community_rank(CommunityRank.ADMINISTRATOR)
+        self._permission_service.ensure_community_rank(actor_user, actor_member, CommunityRank.ADMINISTRATOR)
+
+        attr = self._attribute_access_service.get_by_list_and_name_or_raise(lst, name)
 
         if attr.kind is not AttributeKind.NONE:
             raise NotDoableForKindedAttribute(attr)
@@ -594,9 +598,9 @@ class AttributeQueryService[
         community_name: CommunityNameStr | CtxCommunityNameT,
         list_name: ListNameStr | CtxListNameT,
     ) -> AttributeInfo:
-        _, lst, attr = self._attribute_access_service.get_convenient(
-            community_name, list_name, syn, False
-        )
+        _, _, _, lst = self._ctx.user_community_member_list(CTX_DEFAULT, community_name, list_name)
+
+        attr = self._attribute_access_service.get_by_list_and_syn_or_raise(lst, syn)
 
         aliases = self._attribute_repository.get_aliases_by_attribute_id(
             attr.attribute_id
@@ -610,12 +614,12 @@ class AttributeQueryService[
     def get_summaries(
         self,
         community_name: CommunityNameStr | CtxCommunityNameT,
-        list_name: ListNameStr | ListDefaultT,
+        list_name: ListNameStr | CtxListNameT,
     ) -> tuple[AttributeSummary, ...]:
-        _, lst = self._list_access_service.get_convenient(community_name, list_name)
-
         ATTRIBUTE_TYPES: t.Final = AttributeType.ALL
         ATTRIBUTE_KINDS: t.Final = AttributeKind.ALL
+
+        _, _, _, lst = self._ctx.user_community_member_list(CTX_DEFAULT, community_name, list_name)
 
         attrs = self._attribute_repository.get_all_by_list_id_ordered_by_position(
             lst.list_id, ATTRIBUTE_TYPES, ATTRIBUTE_KINDS
