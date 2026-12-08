@@ -2,7 +2,7 @@ import typing as t
 
 from sqlalchemy import delete, select
 
-from jumpedia.db.models import MemberModel, MemberTaskModel, TaskModel, UserModel
+from jumpedia.db.models import MemberModel, MemberTaskModel, TaskModel
 from jumpedia.domain.entities.member import MemberEntity
 from jumpedia.domain.entities.member_task import MemberTaskEntity
 from jumpedia.domain.entities.task import TaskEntity
@@ -16,7 +16,6 @@ from jumpedia.repositories.base import BaseRepository
 from jumpedia.repositories.dtos.member_task import MemberTaskInsert
 from jumpedia.repositories.member import member_model_to_entity
 from jumpedia.repositories.task import task_model_to_entity
-from jumpedia.repositories.user import user_model_to_entity
 
 
 def member_task_model_to_entity(model: MemberTaskModel) -> MemberTaskEntity:

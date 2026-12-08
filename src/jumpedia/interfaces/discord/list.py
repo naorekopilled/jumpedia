@@ -47,9 +47,7 @@ class ListDiscordInterface(
             ListNameStr(list_name)
         )
 
-        consequences: Template = (
-            t"All {F.format(Concept.TASK, plural=True)} and {F.format(Concept.ATTRIBUTE, plural=True)} of this specific {F.format(Concept.LIST)} will be deleted! This also includes their sub-data like fields, user fields, collections and more!"
-        )
+        consequences: Template = t"All {F.format(Concept.TASK, plural=True)} and {F.format(Concept.ATTRIBUTE, plural=True)} of this specific {F.format(Concept.LIST)} will be deleted! This also includes their sub-data like fields, user fields, collections and more!"
 
         await messages.nuke_object_on_confirmation(
             ctx.interaction,

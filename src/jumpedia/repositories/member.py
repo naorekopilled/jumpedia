@@ -1,20 +1,14 @@
-import types as ts
-import typing as t
 
 from sqlalchemy import func, select
 
 from jumpedia.db.models import MemberModel, UserModel
 from jumpedia.domain.entities.member import MemberEntity
-from jumpedia.domain.entities.user import UserEntity
-from jumpedia.domain.enums.attribute import AttributeKind
 from jumpedia.domain.enums.rank import CommunityRank
-from jumpedia.domain.errors import business
 from jumpedia.domain.errors.internal import NotFoundById
 from jumpedia.domain.typing.community import CommunityID
 from jumpedia.domain.typing.list import ListID
 from jumpedia.domain.typing.member import MemberID
 from jumpedia.domain.typing.user import UserID
-from jumpedia.repositories import user
 from jumpedia.repositories.base import BaseRepository
 from jumpedia.repositories.dtos.member import MemberInsert
 

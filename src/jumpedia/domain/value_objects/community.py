@@ -2,13 +2,11 @@ import math
 import typing as t
 from dataclasses import Field, dataclass
 
-from jumpedia.domain.entities.community import CommunityEntity
 from jumpedia.domain.enums.concept import Concept
 from jumpedia.domain.errors.business import CommunityLimitOutOfRange
 from jumpedia.domain.value_objects import factories
-
-lazy from jumpedia.domain.value_objects.string import Str
 from jumpedia.infrastructure.types.classproperty import cached_classproperty
+lazy from jumpedia.domain.value_objects.string import Str
 
 
 @dataclass(frozen=True, unsafe_hash=True, kw_only=True, slots=True)

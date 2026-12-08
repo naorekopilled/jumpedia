@@ -1,14 +1,12 @@
 import annotationlib
-import enum
 import os
 import typing as t
 from pathlib import Path
 
 import dotenv
+lazy from _typeshed import AnnotationForm
 
 from jumpedia.domain.errors.internal import ProgrammingError
-
-lazy from _typeshed import AnnotationForm
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 dotenv.load_dotenv(PROJECT_ROOT / ".env")

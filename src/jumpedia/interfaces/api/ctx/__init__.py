@@ -7,27 +7,17 @@ import discord
 from sqlalchemy.orm import Session
 
 import jumpedia.db.session
-from jumpedia.domain.entities.community import CommunityEntity
 from jumpedia.domain.entities.list import ListEntity
-from jumpedia.domain.entities.member import MemberEntity
-from jumpedia.domain.enums.rank import ServerRank
 from jumpedia.domain.errors.business import (
     AnyBusinessErrorT,
-    BusinessError,
     FileLineError,
     InvalidApiKey,
     NoDefaultSelectedList,
-    NotInCommunity,
     NotInServer,
 )
 from jumpedia.domain.errors.internal import InternalError
-from jumpedia.domain.sentinels.default import CTX_DEFAULT
-from jumpedia.domain.typing.common import ID
-from jumpedia.domain.typing.server import ServerID
-from jumpedia.domain.typing.user import UserID
 from jumpedia.domain.value_objects.api_key import NakedApiKey
 from jumpedia.domain.value_objects.file_line import FileLine
-from jumpedia.domain.value_objects.user import UserNameStr
 from jumpedia.interfaces.api.ctx.services import ApiInterfaceServices
 from jumpedia.interfaces.discord.base import BaseDiscordInterface
 from jumpedia.interfaces.discord.ctx import (

@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from jumpedia.domain.enums.attribute import AttributeKind, AttributeType
+from jumpedia.domain.enums.attribute import AttributeKind
 from jumpedia.domain.typing.attribute import AnyAttributeTypeT, AttributeID
 from jumpedia.domain.typing.list import ListID
 from jumpedia.domain.value_objects.attribute import (

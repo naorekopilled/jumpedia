@@ -1,15 +1,12 @@
 from jumpedia.db.models import UserModel
 from jumpedia.domain.entities.user import UserEntity
 from jumpedia.domain.enums.rank import MetaRank
-from jumpedia.domain.errors import business
-from jumpedia.domain.errors.internal import InternalError, NotFoundById
+from jumpedia.domain.errors.internal import NotFoundById
 from jumpedia.domain.typing.user import UserID
 from jumpedia.domain.value_objects.string import RealStr
 from jumpedia.domain.value_objects.user import UserNameStr
+from jumpedia.repositories.base import BaseRepository
 from jumpedia.repositories.dtos.user import UserInsert
-from jumpedia.services.dtos.user import UserData
-
-from .base import BaseRepository
 
 
 def user_model_to_entity(model: UserModel) -> UserEntity:

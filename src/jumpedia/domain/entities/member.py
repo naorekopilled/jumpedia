@@ -1,14 +1,11 @@
-from jumpedia.domain.entities.base import BaseEntity
-from jumpedia.domain.entities.user import UserEntity
+from dataclasses import dataclass
 
+from jumpedia.domain.entities.base import BaseEntity
+from jumpedia.domain.typing.member import MemberID
+from jumpedia.domain.typing.user import UserID
 lazy from jumpedia.domain.enums.rank import CommunityRank
 lazy from jumpedia.domain.typing.community import CommunityID
 lazy from jumpedia.domain.typing.list import ListID
-from jumpedia.domain.typing.member import MemberID
-from jumpedia.domain.typing.user import UserID
-
-lazy from jumpedia.domain.value_objects.user import UserNameStr
-from dataclasses import dataclass
 
 
 @dataclass(frozen=True, slots=True)

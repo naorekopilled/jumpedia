@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 
-from jumpedia.domain.entities.collection_entry import CollectionEntryEntity
 from jumpedia.domain.entities.community import CommunityEntity
 from jumpedia.domain.enums.attribute import AttributeSlotType
 from jumpedia.domain.enums.concept import Concept

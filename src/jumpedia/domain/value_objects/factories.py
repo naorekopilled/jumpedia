@@ -1,7 +1,5 @@
-lazy from jumpedia.domain.entities.base import BaseEntity
 from jumpedia.domain.enums.concept import Concept
 from jumpedia.domain.errors.business import StrTooLong
-
 lazy from jumpedia.domain.value_objects.string import Str
 
 

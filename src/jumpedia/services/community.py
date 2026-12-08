@@ -3,43 +3,38 @@ from dataclasses import dataclass
 
 from jumpedia.domain.entities.community import CommunityEntity
 from jumpedia.domain.entities.list import ListEntity
-from jumpedia.domain.entities.member import MemberEntity
-from jumpedia.domain.enums.concept import Concept
 from jumpedia.domain.enums.rank import CommunityRank, MetaRank
 from jumpedia.domain.errors.business import (
-    NotFoundByName,
-    NotInCommunity,
     ServerAlreadyConnectedToACommunity,
     SynAlreadyTaken,
 )
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.domain.value_objects.community import CommunityLimits, CommunityNameStr
 from jumpedia.domain.value_objects.list import ListNameStr
-
-lazy from jumpedia.repositories.community import CommunityRepository
 from jumpedia.repositories.dtos.community import CommunityInsert
-from jumpedia.repositories.dtos.member import MemberInsert
-from jumpedia.repositories.dtos.user import UserInsert
-
-lazy from jumpedia.repositories.list import ListRepository
-lazy from jumpedia.repositories.member import MemberRepository
-lazy from jumpedia.repositories.server import ServerRepository
-lazy from jumpedia.repositories.task import TaskRepository
 from jumpedia.services.contexts.api import ApiServiceContext
 from jumpedia.services.contexts.discord import DiscordServiceContext
-lazy from jumpedia.services.contexts.typing import GenericServiceContextT, AnyServiceContextT
 from jumpedia.services.dtos.community import (
     CommunityInfo,
     CommunitySummary,
     PreparedDeleteCommunity,
 )
-from jumpedia.services.dtos.member import BasicMemberData, MemberData
-from jumpedia.services.dtos.user import BasicUserData, UserData
-
+from jumpedia.services.dtos.member import MemberData
+from jumpedia.services.dtos.user import BasicUserData
+from jumpedia.services.user import UserExistenceService
+lazy from jumpedia.repositories.community import CommunityRepository
+lazy from jumpedia.repositories.list import ListRepository
+lazy from jumpedia.repositories.member import MemberRepository
+lazy from jumpedia.repositories.server import ServerRepository
+lazy from jumpedia.repositories.task import TaskRepository
+lazy from jumpedia.services.contexts.typing import (
+    AnyServiceContextT,
+    GenericCommunityNameT,
+    GenericServiceContextT,
+)
 lazy from jumpedia.services.internal.permission import PermissionService
 lazy from jumpedia.services.list import ListAccessService, ListService
 lazy from jumpedia.services.member import MemberAccessService, MemberExistenceService
-from jumpedia.services.user import UserExistenceService
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -58,15 +53,15 @@ class CommunityService[
     _server_repository: ServerRepository
 
     _list_access_service: ListAccessService[
-    CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
-]
+        CtxUserLookupT,
+        CtxCommunityNameT,
+        CtxListNameT,
+    ]
     _list_service: ListService[
-    CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
-]
+        CtxUserLookupT,
+        CtxCommunityNameT,
+        CtxListNameT,
+    ]
     _member_access_service: MemberAccessService
     _member_existence_service: MemberExistenceService
     _permission_service: PermissionService
@@ -78,7 +73,9 @@ class CommunityService[
         owner: BasicUserData,
         limits: CommunityLimits,
     ) -> CommunityEntity:
-        self._permission_service.ensure_meta_rank(self._ctx.user(CTX_DEFAULT), MetaRank.ADMINISTRATOR)
+        self._permission_service.ensure_meta_rank(
+            self._ctx.user(CTX_DEFAULT), MetaRank.ADMINISTRATOR
+        )
 
         existing = self._community_repository.get_by_name(name)
 
@@ -124,8 +121,7 @@ class CommunityService[
         )
 
         default_selected_list_id = self._list_service.create(
-            community.name,
-            ListNameStr("Main")
+            community.name, ListNameStr("Main")
         ).list_id
 
         self._community_repository.update_default_selected_list_id(
@@ -140,25 +136,29 @@ class CommunityService[
     @t.overload
     def edit_default_selected_list(
         self,
-        community_name: CommunityNameStr | CtxCommunityNameT,
+        community_name: GenericCommunityNameT[CtxCommunityNameT],
         list_name: ListNameStr,
     ) -> tuple[CommunityEntity, ListEntity]:
         pass
 
     @t.overload
     def edit_default_selected_list(
-        self, community_name: CommunityNameStr | CtxCommunityNameT, list_name: None
+        self, community_name: GenericCommunityNameT[CtxCommunityNameT], list_name: None
     ) -> tuple[CommunityEntity, None]:
         pass
 
     def edit_default_selected_list(
         self,
-        community_name: CommunityNameStr | CtxCommunityNameT,
+        community_name: GenericCommunityNameT[CtxCommunityNameT],
         list_name: ListNameStr | None,
     ) -> tuple[CommunityEntity, ListEntity | None]:
-        user, community, member = self._ctx.user_community_member(CTX_DEFAULT, community_name)
+        user, community, member = self._ctx.user_community_member(
+            CTX_DEFAULT, community_name
+        )
 
-        self._permission_service.ensure_community_rank(user, member, CommunityRank.ADMINISTRATOR)
+        self._permission_service.ensure_community_rank(
+            user, member, CommunityRank.ADMINISTRATOR
+        )
 
         community: CommunityEntity
         lst: ListEntity | None
@@ -189,10 +189,16 @@ class CommunityPrepareService[
 
     _permission_service: PermissionService
 
-    def delete(self, community_name: CommunityNameStr | CtxCommunityNameT) -> tuple[PreparedDeleteCommunity, CommunityEntity]:
-        user, community, member = self._ctx.user_community_member(CTX_DEFAULT, community_name)
+    def delete(
+        self, community_name: GenericCommunityNameT[CtxCommunityNameT]
+    ) -> tuple[PreparedDeleteCommunity, CommunityEntity]:
+        user, community, member = self._ctx.user_community_member(
+            CTX_DEFAULT, community_name
+        )
 
-        self._permission_service.ensure_community_rank(user, member, CommunityRank.OWNER)
+        self._permission_service.ensure_community_rank(
+            user, member, CommunityRank.OWNER
+        )
 
         return PreparedDeleteCommunity(community.community_id), community
 
@@ -215,7 +221,7 @@ class CommunityQueryService[
     _task_repository: TaskRepository
 
     def get_info(
-        self, community_name: CommunityNameStr | CtxCommunityNameT
+        self, community_name: GenericCommunityNameT[CtxCommunityNameT]
     ) -> CommunityInfo:
         community = self._ctx.community(community_name)
 

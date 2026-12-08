@@ -3,7 +3,7 @@ import enum
 import typing as t
 
 from jumpedia.domain.errors.internal import UndefinedTypeForKind
-
+from jumpedia.infrastructure.types.classproperty import cached_classproperty
 lazy from jumpedia.domain.typing.attribute import (
     AnyAttributeTypeT,
     NoneKindedAttributeT,
@@ -13,7 +13,6 @@ lazy from jumpedia.domain.typing.attribute import (
     UserAttributeTypeT,
     UserKindedAttributeT,
 )
-from jumpedia.infrastructure.types.classproperty import cached_classproperty
 
 
 @enum.verify(enum.UNIQUE, enum.CONTINUOUS)

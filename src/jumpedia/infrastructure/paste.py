@@ -2,9 +2,8 @@ import hashlib
 import json
 import urllib.parse
 from collections.abc import Iterable
-from pathlib import Path
-
 from compression import zstd
+from pathlib import Path
 
 from jumpedia.infrastructure.env import ENV
 

@@ -5,7 +5,7 @@ import discord
 from discord.ext import commands
 
 # Unclean
-lazy import jumpedia.interfaces as interfaces
+lazy from jumpedia import interfaces
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +15,7 @@ class _JumpediaBotMeta(type):
 
     def __call__(self, *args, **kwargs):
         if self not in self._instances:
-            self._instances[self] = super(_JumpediaBotMeta, self).__call__(
+            self._instances[self] = super().__call__(
                 *args, **kwargs
             )
         return self._instances[self]

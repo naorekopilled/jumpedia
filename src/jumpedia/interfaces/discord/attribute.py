@@ -25,7 +25,6 @@ from jumpedia.interfaces.shared.enums.edit_mode import (
 )
 from jumpedia.interfaces.shared.message import mentionable, messages
 from jumpedia.interfaces.shared.message.formatting import F
-from jumpedia.interfaces.shared.message.mentionable import MentionableT
 
 
 def _collection_to_representation(
@@ -97,6 +96,7 @@ class AttributeDiscordInterface(
 
         attr = ctx.services.attribute.create(
             AttributeSynStr(attribute_name),
+            CTX_DEFAULT,
             ListNameStr(list_name),
             AttributeType(type.value),  # pyright: ignore[reportArgumentType]
             AttributeFieldConfig(slot_type, 0, max_slot_count, unique_slots),

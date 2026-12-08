@@ -1,15 +1,12 @@
 import typing as t
 from dataclasses import dataclass
 
-from jumpedia.domain.entities.attribute import AttributeEntity
 from jumpedia.domain.enums.attribute import AttributeKind, AttributeSlotType
 from jumpedia.domain.enums.concept import Concept
-
-lazy from jumpedia.domain.errors.business import SlotCountConfigLimitExceeded
 from jumpedia.domain.value_objects import factories
 from jumpedia.domain.value_objects.community import CommunityLimits
 from jumpedia.domain.value_objects.position import Position
-
+lazy from jumpedia.domain.errors.business import SlotCountConfigLimitExceeded
 lazy from jumpedia.domain.value_objects.string import Str
 
 if t.TYPE_CHECKING:

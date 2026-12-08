@@ -307,7 +307,7 @@ async def handle_domain_error(
                 interaction,
                 t"Aliases Not Unique",
                 t"The specified aliases are not unique!\n"
-                + t"The alias {F.string(str(e.collision),)} was specified more than once.",
+                + t"The alias {F.string(str(e.collision))} was specified more than once.",
                 file_line=file_line,
             )
 

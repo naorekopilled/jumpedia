@@ -18,9 +18,8 @@ from jumpedia.domain.typing.list import ListID
 from jumpedia.domain.typing.task import TaskID
 from jumpedia.domain.value_objects.datetime import DateTimeWrapper
 from jumpedia.domain.value_objects.field_slot import FieldSlotStr
+from jumpedia.repositories.base import BaseRepository
 from jumpedia.repositories.dtos.task import TaskAliasInsert, TaskInsert
-
-from .base import BaseRepository
 
 
 def task_model_to_entity(model: TaskModel) -> TaskEntity:

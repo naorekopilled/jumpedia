@@ -1,7 +1,6 @@
 import typing as t
 
 lazy from jumpedia.domain.entities.attribute import AttributeEntity
-lazy from jumpedia.domain.enums.attribute import AttributeType
 lazy from jumpedia.domain.typing.attribute import (
     AnyAttributeTypeT,
     AttributeID,

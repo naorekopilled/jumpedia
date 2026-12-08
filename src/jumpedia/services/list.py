@@ -13,24 +13,20 @@ from jumpedia.domain.errors.business import (
     SynAlreadyTaken,
 )
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
-from jumpedia.domain.sentinels.programming_error import PROGRAMMING_ERROR
 from jumpedia.domain.value_objects.attribute import KindedAttributeDefaultProperties
-from jumpedia.domain.value_objects.community import CommunityNameStr
 from jumpedia.domain.value_objects.list import ListNameStr
-
-lazy from jumpedia.repositories.attribute import AttributeRepository
 from jumpedia.repositories.dtos.attribute import AttributeInsert
 from jumpedia.repositories.dtos.list import ListInsert
-
-lazy from jumpedia.repositories.list import ListRepository
-lazy from jumpedia.repositories.task import TaskRepository
 from jumpedia.services.contexts.typing import (
+    GenericCommunityNameT,
+    GenericListNameT,
     GenericServiceContextT,
 )
-
+lazy from jumpedia.repositories.attribute import AttributeRepository
+lazy from jumpedia.repositories.list import ListRepository
+lazy from jumpedia.repositories.task import TaskRepository
 lazy from jumpedia.services.dtos.list import ListInfo, ListSummary, PreparedDeleteList
 lazy from jumpedia.services.internal.permission import PermissionService
-lazy from jumpedia.services.member import MemberAccessService
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -51,10 +47,18 @@ class ListService[
     _list_access_service: ListAccessService
     _permission_service: PermissionService
 
-    def create(self, community_name: CommunityNameStr | CtxCommunityNameT, name: ListNameStr) -> ListEntity:
-        user, community, member = self._ctx.user_community_member(CTX_DEFAULT, community_name)
+    def create(
+        self,
+        community_name: GenericCommunityNameT[CtxCommunityNameT],
+        name: ListNameStr,
+    ) -> ListEntity:
+        user, community, member = self._ctx.user_community_member(
+            CTX_DEFAULT, community_name
+        )
 
-        self._permission_service.ensure_community_rank(user, member, CommunityRank.ADMINISTRATOR)
+        self._permission_service.ensure_community_rank(
+            user, member, CommunityRank.ADMINISTRATOR
+        )
 
         list_count = self._list_repository.count_by_community(community.community_id)
 
@@ -90,13 +94,17 @@ class ListService[
 
     def edit_name(
         self,
-        community_name: CommunityNameStr | CtxCommunityNameT,
+        community_name: GenericCommunityNameT[CtxCommunityNameT],
         current_name: ListNameStr,
         new_name: ListNameStr,
     ) -> ListNameStr:
-        actor_user, community, actor_member, lst = self._ctx.user_community_member_list(CTX_DEFAULT, community_name, current_name)
+        actor_user, community, actor_member, lst = self._ctx.user_community_member_list(
+            CTX_DEFAULT, community_name, current_name
+        )
 
-        self._permission_service.ensure_community_rank(actor_user, actor_member, CommunityRank.ADMINISTRATOR)
+        self._permission_service.ensure_community_rank(
+            actor_user, actor_member, CommunityRank.ADMINISTRATOR
+        )
 
         name_taken_lst = self._ctx.list(community, actor_member, new_name)
 
@@ -122,11 +130,17 @@ class ListPrepareService[
     _permission_service: PermissionService
 
     def delete(
-        self, community_name: CommunityNameStr | CtxCommunityNameT, name: ListNameStr
+        self,
+        community_name: GenericCommunityNameT[CtxCommunityNameT],
+        name: ListNameStr,
     ) -> tuple[PreparedDeleteList, CommunityEntity, ListEntity]:
-        actor_user, community, actor_member, lst = self._ctx.user_community_member_list(CTX_DEFAULT, community_name, name)
+        actor_user, community, actor_member, lst = self._ctx.user_community_member_list(
+            CTX_DEFAULT, community_name, name
+        )
 
-        self._permission_service.ensure_community_rank(actor_user, actor_member, CommunityRank.ADMINISTRATOR)
+        self._permission_service.ensure_community_rank(
+            actor_user, actor_member, CommunityRank.ADMINISTRATOR
+        )
 
         return PreparedDeleteList(lst.list_id), community, lst
 
@@ -148,9 +162,13 @@ class ListQueryService[
     _task_repository: TaskRepository
 
     def get_info(
-        self, community_name: CommunityNameStr | CtxCommunityNameT, name: ListNameStr
+        self,
+        community_name: GenericCommunityNameT[CtxCommunityNameT],
+        name: ListNameStr,
     ) -> ListInfo:
-        _, community, _, lst = self._ctx.user_community_member_list(CTX_DEFAULT, community_name, name)
+        _, community, _, lst = self._ctx.user_community_member_list(
+            CTX_DEFAULT, community_name, name
+        )
 
         attributes = self._attribute_repository.get_all_by_list_id_ordered_by_position(
             lst.list_id, AttributeType.ALL, AttributeKind.ALL
@@ -166,7 +184,7 @@ class ListQueryService[
         )
 
     def get_summaries(
-        self, community_name: CommunityNameStr | CtxCommunityNameT
+        self, community_name: GenericCommunityNameT[CtxCommunityNameT]
     ) -> tuple[ListSummary, ...]:
         community = self._ctx.community(community_name)
 
@@ -204,20 +222,25 @@ class ListAccessService[
     # The TypeVar allows to easily differenciate statically if we allow for a default
     # list or if it must always be explicitly stated.
 
-    _ctx: GenericServiceContextT[CtxUserLookupT,
+    _ctx: GenericServiceContextT[
+        CtxUserLookupT,
         CtxCommunityNameT,
-        CtxListNameT,]
+        CtxListNameT,
+    ]
 
     _list_repository: ListRepository
 
     def get_many(
-        self, community: CommunityEntity, actor_member: MemberEntity, list_names: t.Collection[ListNameStr | CtxListNameT]
-    ) -> dict[ListNameStr | CtxListNameT, ListEntity]:
+        self,
+        community: CommunityEntity,
+        actor_member: MemberEntity,
+        list_names: t.Collection[GenericListNameT[CtxListNameT]],
+    ) -> dict[GenericListNameT[CtxListNameT], ListEntity]:
         """Every named list in one query. A name without a list is left out, so the
         line naming it can fail with `get_named_or_raise`.
         """
 
-        res: dict[ListNameStr | CtxListNameT, ListEntity] = {}
+        res: dict[GenericListNameT[CtxListNameT], ListEntity] = {}
 
         for lst in list_names:
             if not isinstance(lst, ListNameStr):
@@ -234,8 +257,8 @@ class ListAccessService[
 
     def get_named_or_raise(
         self,
-        lists: t.Mapping[ListNameStr | CtxListNameT, ListEntity],
-        list_name: ListNameStr | CtxListNameT,
+        lists: t.Mapping[GenericListNameT[CtxListNameT], ListEntity],
+        list_name: GenericListNameT[CtxListNameT],
     ) -> ListEntity:
         lst = lists.get(list_name)
 

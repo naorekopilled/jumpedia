@@ -10,8 +10,8 @@ This README grows whenever we think of something worth documenting, so expect it
 
 # How To Run
 
-1. Install the uv package manager.
-2. Open the Jumpedia folder in VSCode or your preferred IDE (I use VSCode so no guarantees).
+1. Install the uv package manager, ruff linter and ty type checker.
+2. Open the Jumpedia folder in VSCode or your preferred IDE.
 3. Use the command `uv sync` to install all dependencies.
 4. At the root directory create the `.env` file with the same layout as in `.env.example` and fill out the fields.
 5. Create a localhost mariadb database (for example with MySQL workbench) called `jumpedia`.
@@ -23,5 +23,5 @@ GRANT CREATE, ALTER, INDEX, SELECT, INSERT, UPDATE, DELETE
 ON jumpedia.*
 TO 'jumpedia'@'%';
 ```
-7. If I forgot something, extend this! :)
+7. If we forgot something, extend this! :)
 8. Run with the command `uv run jumpedia`.

@@ -1,11 +1,9 @@
 import hashlib
 import secrets
 import typing as t
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from jumpedia.domain.typing.api_key import ApiKeyHash, ApiKeyString
-from jumpedia.domain.typing.member import MemberID
-from jumpedia.domain.value_objects.string import Str
 
 _BYTE_COUNT: t.Final[int] = 32
 

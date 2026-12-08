@@ -3,7 +3,9 @@ from dataclasses import dataclass
 from jumpedia.interfaces.shared.dsls.core.errors.base import DslError
 from jumpedia.interfaces.shared.dsls.core.value_objects import Span
 
-type AnyLexErrorT = InvalidEscape | MultilineStringsDisallowed | UnterminatedString | UnknownChar
+type AnyLexErrorT = (
+    InvalidEscape | MultilineStringsDisallowed | UnterminatedString | UnknownChar
+)
 
 
 @dataclass()

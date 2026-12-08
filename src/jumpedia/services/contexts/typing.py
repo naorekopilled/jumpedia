@@ -4,14 +4,19 @@ from jumpedia.domain.entities.community import CommunityEntity
 from jumpedia.domain.entities.list import ListEntity
 from jumpedia.domain.entities.member import MemberEntity
 from jumpedia.domain.entities.user import UserEntity
+from jumpedia.domain.enums.rank import ServerRank
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
+from jumpedia.domain.typing.server import ServerID
 from jumpedia.domain.typing.user import UserID
 from jumpedia.domain.value_objects.community import CommunityNameStr
 from jumpedia.domain.value_objects.list import ListNameStr
 from jumpedia.domain.value_objects.user import UserNameStr
-from jumpedia.services.contexts.api import ApiServiceContext
-from jumpedia.services.contexts.discord import DiscordServiceContext
-from jumpedia.services.contexts.containers import UserCommunityMember, UserCommunityMemberList
+from jumpedia.services.contexts.containers import (
+    UserCommunityMember,
+    UserCommunityMemberList,
+)
+lazy from jumpedia.services.contexts.api import ApiServiceContext
+lazy from jumpedia.services.contexts.discord import DiscordServiceContext
 
 
 class UserCreationDataT(t.Protocol):
@@ -22,18 +27,25 @@ class UserCreationDataT(t.Protocol):
     def name(self) -> UserNameStr: ...
 
 
-type DefaultUserLookupT = UserCreationDataT | CTX_DEFAULT
-type DefaultCommunityNameT = CommunityNameStr
-type DefaultListNameT = ListNameStr
+type GenericUserLookupT[T = t.Never] = UserCreationDataT | CTX_DEFAULT | T
+type GenericCommunityNameT[T = t.Never] = CommunityNameStr | T
+type GenericListNameT[T = t.Never] = ListNameStr | T
+
+
+@t.runtime_checkable
+class ServerContextT(t.Protocol):
+    def server_id(self) -> ServerID: ...
+
+    def server_rank(self) -> ServerRank: ...
 
 
 class UserServiceContextT[
-    UserLookupT = DefaultUserLookupT,
+    UserLookupT,
 ](t.Protocol):
     @t.overload
     def user(
         self,
-        user_lookup: UserCreationDataT | CTX_DEFAULT | UserLookupT,
+        user_lookup: GenericUserLookupT[UserLookupT],
         *,
         optional: t.Literal[True],
     ) -> UserEntity | None: ...
@@ -41,19 +53,19 @@ class UserServiceContextT[
     @t.overload
     def user(
         self,
-        user_lookup: UserCreationDataT | CTX_DEFAULT | UserLookupT,
+        user_lookup: GenericUserLookupT[UserLookupT],
         *,
         optional: t.Literal[False] = False,
     ) -> UserEntity: ...
 
 
 class CommunityServiceContextT[
-    CommunityNameT = DefaultCommunityNameT,
+    CommunityNameT,
 ](t.Protocol):
     @t.overload
     def community(
         self,
-        community_name: CommunityNameStr | CommunityNameT,
+        community_name: GenericCommunityNameT[CommunityNameT],
         *,
         optional: t.Literal[False] = False,
     ) -> CommunityEntity: ...
@@ -61,19 +73,19 @@ class CommunityServiceContextT[
     @t.overload
     def community(
         self,
-        community_name: CommunityNameStr | CommunityNameT,
+        community_name: GenericCommunityNameT[CommunityNameT],
         *,
         optional: t.Literal[True],
     ) -> CommunityEntity | None: ...
 
 
 class MemberServiceContextT[
-    UserLookupT = DefaultUserLookupT,
+    UserLookupT,
 ](t.Protocol):
     @t.overload
     def member(
         self,
-        user_lookup: UserCreationDataT | CTX_DEFAULT | UserLookupT,
+        user_lookup: GenericUserLookupT[UserLookupT],
         community: CommunityEntity,
         *,
         optional: t.Literal[False] = False,
@@ -82,7 +94,7 @@ class MemberServiceContextT[
     @t.overload
     def member(
         self,
-        user_lookup: UserCreationDataT | CTX_DEFAULT | UserLookupT,
+        user_lookup: GenericUserLookupT[UserLookupT],
         community: CommunityEntity,
         *,
         optional: t.Literal[True],
@@ -90,14 +102,14 @@ class MemberServiceContextT[
 
 
 class ListServiceContextT[
-    ListNameT = DefaultListNameT,
+    ListNameT,
 ](t.Protocol):
     @t.overload
     def list(
         self,
         community: CommunityEntity,
         member: MemberEntity,
-        list_name: ListNameStr | ListNameT,
+        list_name: GenericListNameT[ListNameT],
         *,
         optional: t.Literal[False] = False,
     ) -> ListEntity: ...
@@ -107,40 +119,40 @@ class ListServiceContextT[
         self,
         community: CommunityEntity,
         member: MemberEntity,
-        list_name: ListNameStr | ListNameT,
+        list_name: GenericListNameT[ListNameT],
         *,
         optional: t.Literal[True],
     ) -> ListEntity | None: ...
 
 
 class UserCommunityMemberServiceContextT[
-    UserLookupT = DefaultUserLookupT,
-    CommunityNameT = DefaultCommunityNameT,
+    UserLookupT,
+    CommunityNameT,
 ](t.Protocol):
     def user_community_member(
         self,
-        user_lookup: UserCreationDataT | CTX_DEFAULT | UserLookupT,
-        community_name: CommunityNameStr | CommunityNameT,
+        user_lookup: GenericUserLookupT[UserLookupT],
+        community_name: GenericCommunityNameT[CommunityNameT],
     ) -> UserCommunityMember: ...
 
 
 class UserCommunityMemberListServiceContextT[
-    UserLookupT = DefaultUserLookupT,
-    CommunityNameT = DefaultCommunityNameT,
-    ListNameT = DefaultListNameT,
+    UserLookupT,
+    CommunityNameT,
+    ListNameT,
 ](t.Protocol):
     def user_community_member_list(
         self,
-        user_lookup: UserCreationDataT | CTX_DEFAULT | UserLookupT,
-        community_name: CommunityNameStr | CommunityNameT,
-        list_name: ListNameStr | ListNameT,
+        user_lookup: GenericUserLookupT[UserLookupT] | UserLookupT,
+        community_name: GenericCommunityNameT[CommunityNameT],
+        list_name: GenericListNameT[ListNameT],
     ) -> UserCommunityMemberList: ...
 
 
 class GenericServiceContextT[
-    UserLookupT = DefaultUserLookupT,
-    CommunityNameT = DefaultCommunityNameT,
-    ListNameT = DefaultListNameT,
+    UserLookupT,
+    CommunityNameT,
+    ListNameT,
 ](
     UserServiceContextT[UserLookupT],
     CommunityServiceContextT[CommunityNameT],
@@ -153,8 +165,19 @@ class GenericServiceContextT[
         ListNameT,
     ],
     t.Protocol,
+): ...
+
+
+class GenericServerServiceContextT[
+    UserLookupT = GenericUserLookupT,
+    CommunityNameT = GenericCommunityNameT,
+    ListNameT = GenericListNameT,
+](
+    ServerContextT,
+    GenericServiceContextT[UserLookupT, CommunityNameT, ListNameT],
+    t.Protocol,
 ):
-    ...
+    pass
 
 
 type AnyServiceContextT = DiscordServiceContext | ApiServiceContext
@@ -163,17 +186,18 @@ type AnyServiceContextT = DiscordServiceContext | ApiServiceContext
 # Assignment checks (pyright only, never called)
 # ---------------------------------------------------------------------------
 
+
 def _type_check_api(ctx: ApiServiceContext) -> None:
     _: GenericServiceContextT[
-        UserCreationDataT | CTX_DEFAULT | UserID,
+        GenericUserLookupT[UserID],
         CommunityNameStr,
         ListNameStr,
     ] = ctx
 
 
 def _type_check_discord(ctx: DiscordServiceContext) -> None:
-    _: GenericServiceContextT[
-        DefaultUserLookupT,
+    _: GenericServerServiceContextT[
+        t.Never,
         CTX_DEFAULT,
         CTX_DEFAULT,
     ] = ctx

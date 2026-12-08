@@ -2,7 +2,6 @@ from dataclasses import dataclass
 
 from jumpedia.interfaces.shared.dsls.core.errors.base import DslError
 from jumpedia.interfaces.shared.dsls.expression.parse import BinOp, BinOpType
-
 lazy from jumpedia.interfaces.shared.dsls.core.parse import ExprNode
 
 type AnyEvalErrorT = UnexpectedNode | UnexpectedBinOp | EmptyAfterNonEqualityOperator

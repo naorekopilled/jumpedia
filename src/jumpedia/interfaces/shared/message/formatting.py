@@ -1,7 +1,6 @@
 import decimal
 import typing as t
 from dataclasses import dataclass
-from string import Template
 
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.domain.typing.attribute import SlotTypeT

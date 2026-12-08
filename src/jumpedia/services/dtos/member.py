@@ -7,8 +7,6 @@ from jumpedia.domain.enums.rank import CommunityRank, ServerRank
 from jumpedia.domain.sentinels.unknown import UNKNOWN
 from jumpedia.domain.typing.community import CommunityID
 from jumpedia.domain.typing.list import ListID
-from jumpedia.domain.typing.user import UserID
-from jumpedia.domain.value_objects.user import UserNameStr
 from jumpedia.services.dtos.user import BasicUserData
 
 

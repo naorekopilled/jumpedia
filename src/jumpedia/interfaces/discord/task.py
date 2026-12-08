@@ -284,9 +284,13 @@ class TaskDiscordInterface(
             ctx,
             lambda: ctx.services.task_prepare.bulk_create(CTX_DEFAULT, lines),
             ctx.services.task.bulk_create,
-            lambda _: t"Are you sure you want to create {F.string(str(len(lines)), embedded=False)} {F.format(Concept.TASK, plural=True)}?",
+            lambda _: (
+                t"Are you sure you want to create {F.string(str(len(lines)), embedded=False)} {F.format(Concept.TASK, plural=True)}?"
+            ),
             t"{F.format(Concept.TASK, plural=True)} Created",
-            lambda _: t"{F.string(str(len(lines)), embedded=False)} {F.format(Concept.TASK, plural=True)} were created successfully!",
+            lambda _: (
+                t"{F.string(str(len(lines)), embedded=False)} {F.format(Concept.TASK, plural=True)} were created successfully!"
+            ),
         )
 
     @bulk_group.command(name="edit_name")
@@ -315,9 +319,13 @@ class TaskDiscordInterface(
             ctx,
             lambda: ctx.services.task_prepare.bulk_edit_name(CTX_DEFAULT, lines),
             ctx.services.task.bulk_edit_name,
-            lambda prepared: t"Are you sure you want to rename {F.string(str(len(prepared.task_id_to_new_name)), embedded=False)} {F.format(Concept.TASK, plural=True)}?",
+            lambda prepared: (
+                t"Are you sure you want to rename {F.string(str(len(prepared.task_id_to_new_name)), embedded=False)} {F.format(Concept.TASK, plural=True)}?"
+            ),
             t"{F.format(Concept.TASK)} Names Edited",
-            lambda prepared: t"{F.string(str(len(prepared.task_id_to_new_name)), embedded=False)} {F.format(Concept.TASK, plural=True)} were renamed successfully!",
+            lambda prepared: (
+                t"{F.string(str(len(prepared.task_id_to_new_name)), embedded=False)} {F.format(Concept.TASK, plural=True)} were renamed successfully!"
+            ),
         )
 
     @bulk_group.command(name="edit_aliases")
@@ -351,9 +359,13 @@ class TaskDiscordInterface(
                 AliasEditMode(edit_mode.value), lines
             ),
             ctx.services.task.bulk_edit_aliases,
-            lambda prepared: t"Are you sure you want to edit the aliases of {F.string(str(len(prepared.tasks)), embedded=False)} {F.format(Concept.TASK, plural=True)}?",
+            lambda prepared: (
+                t"Are you sure you want to edit the aliases of {F.string(str(len(prepared.tasks)), embedded=False)} {F.format(Concept.TASK, plural=True)}?"
+            ),
             t"{F.format(Concept.TASK)} Aliases Edited",
-            lambda prepared: t"The aliases of {F.string(str(len(prepared.tasks)), embedded=False)} {F.format(Concept.TASK, plural=True)} were edited successfully!",
+            lambda prepared: (
+                t"The aliases of {F.string(str(len(prepared.tasks)), embedded=False)} {F.format(Concept.TASK, plural=True)} were edited successfully!"
+            ),
         )
 
     @bulk_group.command(name="edit_field_mapping")
@@ -384,13 +396,16 @@ class TaskDiscordInterface(
         await _run_bulk(
             ctx,
             lambda: ctx.services.task_prepare.bulk_edit_field_mapping(
-                CTX_DEFAULT,
-                FieldMappingEditMode(edit_mode.value), lines
+                CTX_DEFAULT, FieldMappingEditMode(edit_mode.value), lines
             ),
             ctx.services.task.bulk_edit_field_mapping,
-            lambda prepared: t"Are you sure you want to edit the field mapping of {F.string(str(len(prepared.tasks)), embedded=False)} {F.format(Concept.TASK, plural=True)}?",
+            lambda prepared: (
+                t"Are you sure you want to edit the field mapping of {F.string(str(len(prepared.tasks)), embedded=False)} {F.format(Concept.TASK, plural=True)}?"
+            ),
             t"{F.format(Concept.TASK)} {F.format(Concept.FIELD_MAPPING, plural=True)} Edited",
-            lambda prepared: t"The field mapping of {F.string(str(len(prepared.tasks)), embedded=False)} {F.format(Concept.TASK, plural=True)} was edited successfully!",
+            lambda prepared: (
+                t"The field mapping of {F.string(str(len(prepared.tasks)), embedded=False)} {F.format(Concept.TASK, plural=True)} was edited successfully!"
+            ),
         )
 
     @bulk_group.command(name="give")
@@ -423,9 +438,13 @@ class TaskDiscordInterface(
                 user_data.user_data(user), lines
             ),
             lambda prepared: ctx.services.member_task.bulk_give_to_user(prepared[0]),
-            lambda _: t"Are you sure you want to give {F.string(str(len(lines)), embedded=False)} {F.format(Concept.TASK, plural=True)}?",
+            lambda _: (
+                t"Are you sure you want to give {F.string(str(len(lines)), embedded=False)} {F.format(Concept.TASK, plural=True)}?"
+            ),
             t"{F.format(Concept.TASK, plural=True)} Given",
-            lambda prepared: t"{F.string(str(len(lines)), embedded=False)} {F.format(Concept.TASK, plural=True)} have been given to the {F.full_mention(prepared[1])} successfully!",
+            lambda prepared: (
+                t"{F.string(str(len(lines)), embedded=False)} {F.format(Concept.TASK, plural=True)} have been given to the {F.full_mention(prepared[1])} successfully!"
+            ),
         )
 
     @bulk_group.command(name="take")
@@ -450,9 +469,13 @@ class TaskDiscordInterface(
                 user_data.user_data(user), lines
             ),
             lambda prepared: ctx.services.member_task.bulk_take_from_user(prepared[0]),
-            lambda _: t"Are you sure you want to take {F.string(str(len(lines)), embedded=False)} {F.format(Concept.TASK, plural=True)}?",
+            lambda _: (
+                t"Are you sure you want to take {F.string(str(len(lines)), embedded=False)} {F.format(Concept.TASK, plural=True)}?"
+            ),
             t"{F.format(Concept.TASK, plural=True)} Taken",
-            lambda prepared: t"{F.string(str(len(lines)), embedded=False)} {F.format(Concept.TASK, plural=True)} have been taken from the {F.full_mention(prepared[1])} successfully!",
+            lambda prepared: (
+                t"{F.string(str(len(lines)), embedded=False)} {F.format(Concept.TASK, plural=True)} have been taken from the {F.full_mention(prepared[1])} successfully!"
+            ),
         )
 
     @bulk_group.command(name="edit_given")
@@ -487,9 +510,13 @@ class TaskDiscordInterface(
             lambda prepared: ctx.services.member_task.bulk_edit_member_field_mapping(
                 prepared[0]
             ),
-            lambda prepared: t"Are you sure you want to update {F.string(str(len(prepared[0].member_tasks)), embedded=False)} given {F.format(Concept.TASK, plural=True)}?",
+            lambda prepared: (
+                t"Are you sure you want to update {F.string(str(len(prepared[0].member_tasks)), embedded=False)} given {F.format(Concept.TASK, plural=True)}?"
+            ),
             t"Given {F.format(Concept.TASK, plural=True)} Updated",
-            lambda prepared: t"{F.string(str(len(prepared[0].member_tasks)), embedded=False)} {F.format(Concept.TASK, plural=True)} the {F.full_mention(prepared[1])} had already given themselves were updated successfully!",
+            lambda prepared: (
+                t"{F.string(str(len(prepared[0].member_tasks)), embedded=False)} {F.format(Concept.TASK, plural=True)} the {F.full_mention(prepared[1])} had already given themselves were updated successfully!"
+            ),
         )
 
 

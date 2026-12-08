@@ -1,5 +1,4 @@
 import enum
-import typing as t
 
 from jumpedia.domain.enums.attribute import AttributeType
 

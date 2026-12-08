@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 
 from jumpedia.domain.entities.attribute import AttributeEntity
-from jumpedia.domain.entities.collection_entry import CollectionEntryEntity
 from jumpedia.domain.entities.list import ListEntity
 from jumpedia.domain.enums.attribute import AttributeKind, AttributeType
 from jumpedia.domain.typing.attribute import AttributeID

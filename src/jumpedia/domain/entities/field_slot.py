@@ -1,12 +1,11 @@
+from dataclasses import dataclass
+
 from jumpedia.domain.entities.base import BaseEntity
 from jumpedia.domain.typing.attribute import AttributeID
 from jumpedia.domain.typing.list import ListID
 from jumpedia.domain.typing.task import TaskID
-
-lazy from jumpedia.domain.value_objects.field_slot import FieldSlotStr
-from dataclasses import dataclass
-
 from jumpedia.domain.value_objects.index import Index
+lazy from jumpedia.domain.value_objects.field_slot import FieldSlotStr
 
 
 @dataclass(frozen=True, slots=True)

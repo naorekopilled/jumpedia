@@ -19,8 +19,19 @@ from jumpedia.repositories.community import CommunityRepository
 from jumpedia.repositories.list import ListRepository
 from jumpedia.repositories.member import MemberRepository
 from jumpedia.repositories.user import UserRepository
-from jumpedia.services.contexts.containers import UserCommunityMember, UserCommunityMemberList
-from jumpedia.services.contexts.typing import UserCreationDataT
+from jumpedia.services.contexts.containers import (
+    UserCommunityMember,
+    UserCommunityMemberList,
+)
+from jumpedia.services.contexts.typing import (
+    GenericCommunityNameT,
+    GenericListNameT,
+    GenericUserLookupT,
+)
+
+type ApiUserLookupT = GenericUserLookupT[UserID]
+type ApiCommunityNameT = GenericCommunityNameT[t.Never]
+type ApiListNameT = GenericListNameT[t.Never]
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,12 +70,12 @@ class ApiServiceContext:
     def __post_init__(self) -> None:
         self._cache.users[self._user.user_id] = self._user
 
-    def _resolve_user_id(self, user_lookup: UserCreationDataT | UserID | CTX_DEFAULT) -> UserID:
+    def _resolve_user_id(self, user_lookup: ApiUserLookupT) -> UserID:
         if user_lookup is CTX_DEFAULT:
             return self._user.user_id
 
         if isinstance(user_lookup, int):
-            return user_lookup
+            return user_lookup  # ty: ignore[invalid-explicit-return]
 
         return user_lookup.user_id
 
@@ -73,7 +84,7 @@ class ApiServiceContext:
     @t.overload
     def user(
         self,
-        user_lookup: UserCreationDataT | UserID | CTX_DEFAULT,
+        user_lookup: ApiUserLookupT,
         *,
         optional: t.Literal[True],
     ) -> UserEntity | None: ...
@@ -81,14 +92,14 @@ class ApiServiceContext:
     @t.overload
     def user(
         self,
-        user_lookup: UserCreationDataT | UserID | CTX_DEFAULT,
+        user_lookup: ApiUserLookupT,
         *,
         optional: t.Literal[False] = False,
     ) -> UserEntity: ...
 
     def user(
         self,
-        user_lookup: UserCreationDataT | UserID | CTX_DEFAULT,
+        user_lookup: ApiUserLookupT,
         *,
         optional: bool = False,
     ) -> UserEntity | None:
@@ -107,7 +118,7 @@ class ApiServiceContext:
     @t.overload
     def community(
         self,
-        community_name: CommunityNameStr,
+        community_name: ApiCommunityNameT,
         *,
         optional: t.Literal[True],
     ) -> CommunityEntity | None: ...
@@ -115,20 +126,20 @@ class ApiServiceContext:
     @t.overload
     def community(
         self,
-        community_name: CommunityNameStr,
+        community_name: ApiCommunityNameT,
         *,
         optional: t.Literal[False] = False,
     ) -> CommunityEntity: ...
 
     def community(
         self,
-        community_name: CommunityNameStr,
+        community_name: ApiCommunityNameT,
         *,
         optional: bool = False,
     ) -> CommunityEntity | None:
         if community_name not in self._cache.communities:
-            self._cache.communities[community_name] = self._community_repository.get_by_name(
-                community_name
+            self._cache.communities[community_name] = (
+                self._community_repository.get_by_name(community_name)
             )
 
         entity = self._cache.communities[community_name]
@@ -141,7 +152,7 @@ class ApiServiceContext:
     @t.overload
     def member(
         self,
-        user_lookup: UserCreationDataT | UserID | CTX_DEFAULT,
+        user_lookup: ApiUserLookupT,
         community: CommunityEntity,
         *,
         optional: t.Literal[True],
@@ -150,7 +161,7 @@ class ApiServiceContext:
     @t.overload
     def member(
         self,
-        user_lookup: UserCreationDataT | UserID | CTX_DEFAULT,
+        user_lookup: ApiUserLookupT,
         community: CommunityEntity,
         *,
         optional: t.Literal[False] = False,
@@ -158,7 +169,7 @@ class ApiServiceContext:
 
     def member(
         self,
-        user_lookup: UserCreationDataT | UserID | CTX_DEFAULT,
+        user_lookup: ApiUserLookupT,
         community: CommunityEntity,
         *,
         optional: bool = False,
@@ -167,9 +178,11 @@ class ApiServiceContext:
         key = (user_id, community.community_id)
 
         if key not in self._cache.members:
-            self._cache.members[key] = self._member_repository.get_by_user_id_and_community_id(
-                user_id,
-                community.community_id,
+            self._cache.members[key] = (
+                self._member_repository.get_by_user_id_and_community_id(
+                    user_id,
+                    community.community_id,
+                )
             )
 
         entity = self._cache.members[key]
@@ -184,7 +197,7 @@ class ApiServiceContext:
         self,
         community: CommunityEntity,
         member: MemberEntity,  # Not needed but here so API is consistent
-        list_name: ListNameStr,
+        list_name: ApiListNameT,
         *,
         optional: t.Literal[True],
     ) -> ListEntity | None: ...
@@ -194,7 +207,7 @@ class ApiServiceContext:
         self,
         community: CommunityEntity,
         member: MemberEntity,  # Not needed but here so API is consistent
-        list_name: ListNameStr,
+        list_name: ApiListNameT,
         *,
         optional: t.Literal[False] = False,
     ) -> ListEntity: ...
@@ -203,7 +216,7 @@ class ApiServiceContext:
         self,
         community: CommunityEntity,
         member: MemberEntity,  # Not needed but here so API is consistent
-        list_name: ListNameStr,
+        list_name: ApiListNameT,
         *,
         optional: bool = False,
     ) -> ListEntity | None:
@@ -228,8 +241,8 @@ class ApiServiceContext:
 
     def user_community_member(
         self,
-        user_lookup: UserCreationDataT | UserID | CTX_DEFAULT,
-        community_name: CommunityNameStr,
+        user_lookup: ApiUserLookupT,
+        community_name: ApiCommunityNameT,
     ) -> UserCommunityMember:
         user = self.user(user_lookup)
         community = self.community(community_name)
@@ -238,10 +251,12 @@ class ApiServiceContext:
 
     def user_community_member_list(
         self,
-        user_lookup: UserCreationDataT | UserID | CTX_DEFAULT,
-        community_name: CommunityNameStr,
-        list_name: ListNameStr,
+        user_lookup: ApiUserLookupT,
+        community_name: ApiCommunityNameT,
+        list_name: ApiListNameT,
     ) -> UserCommunityMemberList:
-        user, community, member = self.user_community_member(user_lookup, community_name)
+        user, community, member = self.user_community_member(
+            user_lookup, community_name
+        )
         entity = self.list(community, member, list_name)
         return UserCommunityMemberList(user, community, member, entity)

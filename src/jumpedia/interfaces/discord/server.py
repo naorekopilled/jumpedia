@@ -1,6 +1,4 @@
-import discord
 from discord import app_commands
-from discord.ext import commands
 
 from jumpedia.domain.enums.concept import Concept
 from jumpedia.domain.value_objects.community import CommunityNameStr

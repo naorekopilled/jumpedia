@@ -17,16 +17,26 @@ from jumpedia.domain.typing.community import CommunityID
 from jumpedia.domain.typing.member import MemberID
 from jumpedia.domain.typing.server import ServerID
 from jumpedia.domain.typing.user import UserID
-from jumpedia.domain.value_objects.community import CommunityNameStr
-from jumpedia.domain.value_objects.list import ListNameStr
 from jumpedia.repositories.community import CommunityRepository
 from jumpedia.repositories.dtos.member import MemberInsert
 from jumpedia.repositories.dtos.user import UserInsert
 from jumpedia.repositories.list import ListRepository
 from jumpedia.repositories.member import MemberRepository
 from jumpedia.repositories.user import UserRepository
-from jumpedia.services.contexts.containers import UserCommunityMember, UserCommunityMemberList
-from jumpedia.services.contexts.typing import UserCreationDataT
+from jumpedia.services.contexts.containers import (
+    UserCommunityMember,
+    UserCommunityMemberList,
+)
+from jumpedia.services.contexts.typing import (
+    GenericCommunityNameT,
+    GenericListNameT,
+    GenericUserLookupT,
+)
+
+type DiscordUserLookupT = GenericUserLookupT[t.Never]
+type DiscordCommunityLookupT = GenericCommunityNameT[CTX_DEFAULT]
+type DiscordListNameT = GenericListNameT[CTX_DEFAULT]
+
 
 @dataclass(frozen=True, slots=True)
 class DiscordServiceContext:
@@ -38,7 +48,7 @@ class DiscordServiceContext:
         ] = field(init=False, default_factory=dict)
 
         communities: dict[
-            CommunityNameStr | CTX_DEFAULT,
+            DiscordCommunityLookupT,
             CommunityEntity | None,
         ] = field(init=False, default_factory=dict)
 
@@ -48,7 +58,7 @@ class DiscordServiceContext:
         ] = field(init=False, default_factory=dict)
 
         lists: dict[
-            tuple[CommunityID, MemberID, ListNameStr | CTX_DEFAULT],
+            tuple[CommunityID, MemberID, DiscordListNameT],
             ListEntity | None,
         ] = field(init=False, default_factory=dict)
 
@@ -76,10 +86,12 @@ class DiscordServiceContext:
 
     def user(
         self,
-        user_lookup: UserCreationDataT | CTX_DEFAULT,
+        user_lookup: DiscordUserLookupT,
         *,
         optional: bool = False,
     ) -> UserEntity:
+        del optional
+
         # Discord users are created on demand, so `optional` has no effect.
         if user_lookup is CTX_DEFAULT:
             return self._user
@@ -88,11 +100,13 @@ class DiscordServiceContext:
 
         if key in self._cache.users:
             return self._cache.users[key]
-        
+
         user = self._user_repository.get_by_user_id(key)
 
         if user is None:
-            user = self._user_repository.create(UserInsert(key, user_lookup.name, MetaRank.DEFAULT))
+            user = self._user_repository.create(
+                UserInsert(key, user_lookup.name, MetaRank.DEFAULT)
+            )
 
         self._cache.users[key] = user
 
@@ -101,7 +115,7 @@ class DiscordServiceContext:
     @t.overload
     def community(
         self,
-        community_name: CommunityNameStr | CTX_DEFAULT,
+        community_name: DiscordCommunityLookupT,
         *,
         optional: t.Literal[False] = False,
     ) -> CommunityEntity: ...
@@ -109,14 +123,14 @@ class DiscordServiceContext:
     @t.overload
     def community(
         self,
-        community_name: CommunityNameStr | CTX_DEFAULT,
+        community_name: DiscordCommunityLookupT,
         *,
         optional: t.Literal[True],
     ) -> CommunityEntity | None: ...
 
     def community(
         self,
-        community_name: CommunityNameStr | CTX_DEFAULT,
+        community_name: DiscordCommunityLookupT,
         *,
         optional: bool = False,
     ) -> CommunityEntity | None:
@@ -140,7 +154,7 @@ class DiscordServiceContext:
 
     def member(
         self,
-        user_lookup: UserCreationDataT | CTX_DEFAULT,
+        user_lookup: DiscordUserLookupT,
         community: CommunityEntity,
         *,
         optional: bool = False,
@@ -151,25 +165,29 @@ class DiscordServiceContext:
 
         if key in self._cache.members:
             return self._cache.members[key]
-        
+
         member = self._member_repository.get_by_user_id_and_community_id(
             user.user_id,
             community.community_id,
         )
 
         if member is None:
-            member = self._member_repository.create(MemberInsert(user.user_id, community.community_id, CommunityRank.DEFAULT, None))
-        
+            member = self._member_repository.create(
+                MemberInsert(
+                    user.user_id, community.community_id, CommunityRank.DEFAULT, None
+                )
+            )
+
         self._cache.members[key] = member
 
         return member
-    
+
     @t.overload
     def list(
         self,
         community: CommunityEntity,
         member: MemberEntity,
-        list_name: ListNameStr | CTX_DEFAULT,
+        list_name: DiscordListNameT,
         *,
         optional: t.Literal[False] = False,
     ) -> ListEntity: ...
@@ -179,7 +197,7 @@ class DiscordServiceContext:
         self,
         community: CommunityEntity,
         member: MemberEntity,
-        list_name: ListNameStr | CTX_DEFAULT,
+        list_name: DiscordListNameT,
         *,
         optional: t.Literal[True],
     ) -> ListEntity | None: ...
@@ -188,7 +206,7 @@ class DiscordServiceContext:
         self,
         community: CommunityEntity,
         member: MemberEntity,
-        list_name: ListNameStr | CTX_DEFAULT,
+        list_name: DiscordListNameT,
         *,
         optional: bool = False,
     ) -> ListEntity | None:
@@ -196,9 +214,15 @@ class DiscordServiceContext:
 
         if key not in self._cache.lists:
             if list_name is CTX_DEFAULT:
-                list_id_to_fetch = member.selected_list_id or community.default_selected_list_id
+                list_id_to_fetch = (
+                    member.selected_list_id or community.default_selected_list_id
+                )
 
-                found = None if list_id_to_fetch is None else self._list_repository.get_by_id_or_raise(list_id_to_fetch)
+                found = (
+                    None
+                    if list_id_to_fetch is None
+                    else self._list_repository.get_by_id_or_raise(list_id_to_fetch)
+                )
             else:
                 found = self._list_repository.get_by_community_id_and_name(
                     community.community_id,
@@ -221,8 +245,8 @@ class DiscordServiceContext:
 
     def user_community_member(
         self,
-        user_lookup: UserCreationDataT | CTX_DEFAULT,
-        community_name: CommunityNameStr | CTX_DEFAULT,
+        user_lookup: DiscordUserLookupT,
+        community_name: DiscordCommunityLookupT,
     ) -> UserCommunityMember:
         user = self.user(user_lookup)
         community = self.community(community_name)
@@ -231,10 +255,12 @@ class DiscordServiceContext:
 
     def user_community_member_list(
         self,
-        user_lookup: UserCreationDataT | CTX_DEFAULT,
-        community_name: CommunityNameStr | CTX_DEFAULT,
-        list_name: ListNameStr | CTX_DEFAULT,
+        user_lookup: DiscordUserLookupT,
+        community_name: DiscordCommunityLookupT,
+        list_name: DiscordListNameT,
     ) -> UserCommunityMemberList:
-        user, community, member = self.user_community_member(user_lookup, community_name)
+        user, community, member = self.user_community_member(
+            user_lookup, community_name
+        )
         entity = self.list(community, member, list_name)
         return UserCommunityMemberList(user, community, member, entity)

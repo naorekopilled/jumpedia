@@ -1,4 +1,3 @@
-import typing as t
 
 from sqlalchemy import BINARY, Dialect
 from sqlalchemy.types import String, TypeDecorator

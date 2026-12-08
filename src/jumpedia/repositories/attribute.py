@@ -2,7 +2,6 @@ import typing as t
 from string.templatelib import Template
 
 from sqlalchemy import case, delete, func, or_, select, text, update
-
 lazy from sqlalchemy.orm import InstrumentedAttribute
 
 from jumpedia.db.base import SCHEMA_NAME

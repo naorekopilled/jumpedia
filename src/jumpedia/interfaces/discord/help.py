@@ -1,6 +1,3 @@
-import enum
-import typing as t
-from string import Template
 
 import discord
 from discord import app_commands
@@ -8,12 +5,11 @@ from discord import app_commands
 from jumpedia.domain.errors.business import UnknownCommand
 from jumpedia.domain.value_objects.string import Str
 from jumpedia.infrastructure import dc
-
-lazy from jumpedia.interfaces import PLURAL_TO_SINGULAR
 from jumpedia.interfaces.discord import ctx
 from jumpedia.interfaces.discord.base import BaseDiscordInterface
 from jumpedia.interfaces.shared.message import messages
 from jumpedia.interfaces.shared.message.formatting import F
+lazy from jumpedia.interfaces import PLURAL_TO_SINGULAR
 
 
 def get_commands() -> frozenset[str]:
@@ -27,9 +23,9 @@ def get_commands() -> frozenset[str]:
 def get_singular_to_plural_command_name() -> frozendict[str, str]:
     return frozendict(
         {
-            str(pinter.__cog_group_name__)
-            .lower(): str(sinter.__cog_group_name__)
-            .lower()
+            str(pinter.__cog_group_name__).lower(): str(
+                sinter.__cog_group_name__
+            ).lower()
             for pinter, sinter in PLURAL_TO_SINGULAR.items()
         }
     )

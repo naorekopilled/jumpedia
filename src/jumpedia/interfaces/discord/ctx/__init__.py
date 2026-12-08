@@ -113,7 +113,7 @@ from jumpedia.services.user import UserExistenceService, UserService
 class DiscordInterfaceContext:
     services: DiscordInterfaceServices
     interaction: discord.Interaction
-    commit: t.Callable[[], None]
+    session: Session
 
 
 def _get_server_rank(member: discord.Member) -> ServerRank:

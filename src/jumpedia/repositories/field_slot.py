@@ -4,7 +4,7 @@ from operator import itemgetter
 
 from sqlalchemy import delete, select
 
-from jumpedia.db.models import AttributeModel, FieldSlotModel
+from jumpedia.db.models import FieldSlotModel
 from jumpedia.domain.typing.attribute import AttributeID
 from jumpedia.domain.typing.field_mapping import FrozenFieldMappingIDToStringsT
 from jumpedia.domain.typing.list import ListID

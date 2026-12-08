@@ -1,11 +1,10 @@
 from dataclasses import dataclass
-from datetime import datetime
 
 from jumpedia.domain.entities.community import CommunityEntity
 from jumpedia.domain.entities.list import ListEntity
 from jumpedia.domain.entities.member import MemberEntity
 from jumpedia.domain.typing.community import CommunityID
-from jumpedia.domain.value_objects.community import CommunityLimits, CommunityNameStr
+from jumpedia.domain.value_objects.community import CommunityNameStr
 from jumpedia.domain.value_objects.datetime import DateTimeWrapper
 
 

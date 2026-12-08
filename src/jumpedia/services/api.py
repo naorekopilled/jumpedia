@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 
-from jumpedia.domain.entities.member import MemberEntity
 from jumpedia.domain.entities.user import UserEntity
 from jumpedia.domain.enums.rank import MetaRank
 from jumpedia.domain.errors.business import (
@@ -8,19 +7,11 @@ from jumpedia.domain.errors.business import (
     UserDoesNotHaveApiKey,
 )
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
-from jumpedia.domain.typing.user import UserID
 from jumpedia.domain.value_objects.api_key import NakedApiKey
-from jumpedia.domain.value_objects.community import CommunityNameStr
-
-lazy from jumpedia.repositories.api_key import ApiKeyRepository
 from jumpedia.repositories.dtos.api_key import ApiKeyInsert
 from jumpedia.services.contexts.typing import GenericServiceContextT
-from jumpedia.services.dtos.member import MemberData
-from jumpedia.services.dtos.user import BasicUserData, UserData
-
+lazy from jumpedia.repositories.api_key import ApiKeyRepository
 lazy from jumpedia.services.internal.permission import PermissionService
-lazy from jumpedia.services.member import MemberExistenceService
-from jumpedia.services.user import UserExistenceService
 
 
 @dataclass(frozen=True, slots=True, eq=False)

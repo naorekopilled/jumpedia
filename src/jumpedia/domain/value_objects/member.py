@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
-lazy from jumpedia.domain.entities.member import MemberEntity
 from jumpedia.domain.entities.user import UserEntity
+lazy from jumpedia.domain.entities.member import MemberEntity
 
 
 @dataclass(frozen=True, slots=True)

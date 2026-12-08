@@ -1,8 +1,6 @@
 import typing as t
 from dataclasses import dataclass
 
-from jumpedia.repositories.attribute import AttributeRepository
-from jumpedia.services.api import ApiService
 from jumpedia.services.attribute import (
     AttributePrepareService,
     AttributeQueryService,
@@ -20,7 +18,6 @@ from jumpedia.services.member_task import (
     MemberTaskQueryService,
     MemberTaskService,
 )
-from jumpedia.services.server import ServerService
 from jumpedia.services.task import TaskPrepareService, TaskQueryService, TaskService
 from jumpedia.services.user import UserService
 

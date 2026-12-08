@@ -19,7 +19,15 @@ from jumpedia.domain.typing.entity import NamedEntityT
 from jumpedia.interfaces.shared.dsls.core.lex import Token, TokenType
 from jumpedia.interfaces.shared.message.formattable import FormattableT
 
-type MentionableT = AnyRankT | AttributeKind | AttributeSlotType | AttributeType | NamedEntityT | Token | TokenType
+type MentionableT = (
+    AnyRankT
+    | AttributeKind
+    | AttributeSlotType
+    | AttributeType
+    | NamedEntityT
+    | Token
+    | TokenType
+)
 
 
 def get_name_of_mentionable(mentionable: MentionableT) -> str:

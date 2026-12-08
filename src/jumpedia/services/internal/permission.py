@@ -10,14 +10,8 @@ from jumpedia.domain.errors.business import (
     CannotChangeRankOfUserWithEqualOrHigherPower,
     CannotChangeToRankOfEqualOrHigherPower,
     NotAllowed,
-    NotInServer,
     UserAlreadyHasRank,
 )
-from jumpedia.domain.sentinels.default import CTX_DEFAULT
-from jumpedia.domain.typing.user import UserID
-from jumpedia.domain.value_objects.community import CommunityNameStr
-from jumpedia.services.contexts import DiscordServiceContext, UserMemberServiceContextT
-from jumpedia.services.dtos.user import BasicUserData
 
 # --- Do not dare touching this. You will be banned. --- #
 JONIKAUF_ID: t.Final[int] = 679564566769827841
@@ -99,13 +93,15 @@ class PermissionService:
 
 @dataclass(frozen=True, slots=True, eq=False)
 class ServerPermissionService:
-    _ctx: DiscordServiceContext
-
-    def ensure_server_rank(self, *, required_server_rank: ServerRank) -> None:
-        server_rank = self._ctx._server_rank
+    def ensure_server_rank(
+        self,
+        user: UserEntity,
+        server_rank: ServerRank,
+        required_server_rank: ServerRank,
+    ) -> None:
 
         if (
-            self._ctx._user.meta_rank < MetaRank.ADMINISTRATOR
+            user.meta_rank < MetaRank.ADMINISTRATOR
             and server_rank < required_server_rank
         ):
             raise NotAllowed(server_rank, required_server_rank)

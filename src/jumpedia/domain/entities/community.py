@@ -1,13 +1,13 @@
+from dataclasses import dataclass
+
 from jumpedia.domain.entities.base import BaseEntity
 from jumpedia.domain.typing.community import CommunityID
-
 lazy from jumpedia.domain.typing.list import ListID
 lazy from jumpedia.domain.value_objects.community import (
     CommunityLimits,
     CommunityNameStr,
 )
 lazy from jumpedia.domain.value_objects.datetime import DateTimeWrapper
-from dataclasses import dataclass
 
 
 @dataclass(frozen=True, slots=True)

@@ -19,7 +19,7 @@ def user_data(user: None) -> CTX_DEFAULT:
     pass
 
 
-def user_data(user: discord.User | None) -> BasicUserData | CTX_DEFAULT:
+def user_data(user: discord.User | None) -> GenericUserLookupT[CtxUserLookupT]:
     return (
         CTX_DEFAULT
         if user is None

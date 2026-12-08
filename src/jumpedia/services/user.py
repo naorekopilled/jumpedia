@@ -4,11 +4,9 @@ from jumpedia.domain.entities.user import UserEntity
 from jumpedia.domain.enums.rank import MetaRank
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.repositories.dtos.user import UserInsert
-
-lazy from jumpedia.repositories.user import UserRepository
-lazy from jumpedia.services.contexts import DiscordServiceContext, UserServiceContextT
+from jumpedia.services.contexts.typing import UserServiceContextT
 from jumpedia.services.dtos.user import BasicUserData, MetaRankEdited, UserData
-
+lazy from jumpedia.repositories.user import UserRepository
 lazy from jumpedia.services.internal.permission import PermissionService
 
 
@@ -29,7 +27,9 @@ class UserService:
         )
 
         self._permission_service.ensure_user_can_set_meta_rank_for_target_user(
-            actor_user=self._ctx.user(CTX_DEFAULT), target_user=target_user, meta_rank=meta_rank
+            actor_user=self._ctx.user(CTX_DEFAULT),
+            target_user=target_user,
+            meta_rank=meta_rank,
         )
 
         updated_user = self._user_repository.update_meta_rank(

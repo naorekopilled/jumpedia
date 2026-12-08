@@ -1,8 +1,7 @@
 import enum
 import string
 import typing as t
-from dataclasses import dataclass
-from string.templatelib import Interpolation, Template, convert
+from string.templatelib import Interpolation, Template
 
 from jumpedia.domain.errors.internal import ProgrammingError
 from jumpedia.domain.sentinels.default import CTX_DEFAULT

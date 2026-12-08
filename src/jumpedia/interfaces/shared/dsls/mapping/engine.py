@@ -1,4 +1,3 @@
-import typing as t
 
 from jumpedia.interfaces.shared.dsls.core.engine import BaseEngine
 from jumpedia.interfaces.shared.dsls.core.lex import Lexer

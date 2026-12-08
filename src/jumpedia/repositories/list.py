@@ -1,11 +1,9 @@
-import types as ts
 import typing as t
 
 from sqlalchemy import func, select
 
 from jumpedia.db.models import ListModel as ListModel
 from jumpedia.domain.entities.list import ListEntity
-from jumpedia.domain.errors import business
 from jumpedia.domain.errors.internal import NotFoundById
 from jumpedia.domain.typing.community import CommunityID
 from jumpedia.domain.typing.list import ListID

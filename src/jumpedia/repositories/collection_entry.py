@@ -1,5 +1,4 @@
 import itertools
-import types as ts
 import typing as t
 
 from sqlalchemy import delete, func, or_, select
@@ -11,7 +10,6 @@ from jumpedia.db.models import (
 )
 from jumpedia.domain.entities.collection_entry import CollectionEntryEntity
 from jumpedia.domain.enums.attribute import AttributeKind, AttributeType
-from jumpedia.domain.errors import business
 from jumpedia.domain.errors.internal import NotFoundById
 from jumpedia.domain.typing.attribute import AttributeID, NoneKindedAttributeT
 from jumpedia.domain.typing.collection_entry import (

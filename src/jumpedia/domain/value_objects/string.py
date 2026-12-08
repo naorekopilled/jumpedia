@@ -223,7 +223,7 @@ class Str:
         return str(self.real)
 
     def __repr__(self) -> str:
-        return f"{self.__class__.__qualname__}({repr(self.real.value)})"
+        return f"{self.__class__.__qualname__}({self.real.value!r})"
 
     def real_equals(self, value: object) -> bool:
         if not isinstance(value, type(self)):

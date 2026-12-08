@@ -8,6 +8,7 @@ from jumpedia.domain.entities.list import ListEntity
 from jumpedia.domain.entities.member import MemberEntity
 from jumpedia.domain.entities.member_task import MemberTaskEntity
 from jumpedia.domain.entities.task import TaskEntity
+from jumpedia.domain.entities.user import UserEntity
 from jumpedia.domain.enums.attribute import AttributeKind, AttributeType
 from jumpedia.domain.enums.concept import Concept
 from jumpedia.domain.enums.edit_mode import FieldMappingEditMode
@@ -39,7 +40,6 @@ from jumpedia.domain.typing.field_mapping import (
 from jumpedia.domain.typing.member_task import MemberTaskID
 from jumpedia.domain.typing.task import TaskID
 from jumpedia.domain.value_objects.attribute import AttributeSynStr
-from jumpedia.domain.value_objects.community import CommunityNameStr
 from jumpedia.domain.value_objects.field_slot import FieldSlotStr
 from jumpedia.domain.value_objects.filter import (
     AndFilter,
@@ -49,7 +49,6 @@ from jumpedia.domain.value_objects.filter import (
     OpType,
     OrFilter,
 )
-from jumpedia.domain.value_objects.list import ListNameStr
 from jumpedia.domain.value_objects.member import OptionalUserMemberWrapper
 from jumpedia.domain.value_objects.string import NormHash, RealStr
 from jumpedia.repositories.attribute import AttributeRepository
@@ -59,7 +58,13 @@ from jumpedia.repositories.member import MemberRepository
 from jumpedia.repositories.member_field_slot import MemberFieldSlotRepository
 from jumpedia.repositories.member_task import MemberTaskRepository
 from jumpedia.repositories.task import TaskRepository
-from jumpedia.services.contexts.typing import GenericServiceContextT
+from jumpedia.repositories.user import UserRepository
+from jumpedia.services.contexts.typing import (
+    GenericCommunityNameT,
+    GenericListNameT,
+    GenericServiceContextT,
+    GenericUserLookupT,
+)
 from jumpedia.services.dtos.member import MemberData
 from jumpedia.services.dtos.member_task import MemberTaskInfo
 from jumpedia.services.dtos.task import TaskInfo
@@ -70,7 +75,7 @@ from jumpedia.services.internal.edit_mode import (
 )
 from jumpedia.services.internal.slot_type import SlotTypeService
 from jumpedia.services.list import ListAccessService
-from jumpedia.services.member import MemberAccessService, MemberExistenceService
+from jumpedia.services.member import MemberExistenceService
 from jumpedia.services.member_task import MemberTaskAccessService
 from jumpedia.services.task import TaskAccessService
 
@@ -89,16 +94,20 @@ _OP_TO_COMP_ANY_FUNC: t.Final[
             str(v) not in str(slot) for slot in field
         ),
         OpType.LT: lambda field, v: any(
-            slot < v for slot in field  # pyright: ignore[reportOperatorIssue]
+            slot < v  # ty: ignore[unsupported-operator]
+            for slot in field
         ),
         OpType.LTE: lambda field, v: any(
-            slot <= v for slot in field  # pyright: ignore[reportOperatorIssue]
+            slot <= v  # ty: ignore[unsupported-operator]
+            for slot in field
         ),
         OpType.GT: lambda field, v: any(
-            slot > v for slot in field  # pyright: ignore[reportOperatorIssue]
+            slot > v  # ty: ignore[unsupported-operator]
+            for slot in field
         ),
         OpType.GTE: lambda field, v: any(
-            slot >= v for slot in field  # pyright: ignore[reportOperatorIssue]
+            slot >= v  # ty: ignore[unsupported-operator]
+            for slot in field
         ),
     }
 )
@@ -894,6 +903,7 @@ class FieldMappingService[
     _member_repository: MemberRepository
     _member_task_repository: MemberTaskRepository
     _task_repository: TaskRepository
+    _user_repository: UserRepository
 
     _list_access_service: ListAccessService[
         CtxUserLookupT,
@@ -919,8 +929,8 @@ class FieldMappingService[
     def get_info(
         self,
         syn: FieldSlotStr,
-        community_name: CommunityNameStr | CtxCommunityNameT,
-        list_name: ListNameStr | CtxListNameT,
+        community_name: GenericCommunityNameT[CtxCommunityNameT],
+        list_name: GenericListNameT[CtxListNameT],
     ) -> TaskInfo:
         pass
 
@@ -928,22 +938,24 @@ class FieldMappingService[
     def get_info(
         self,
         syn: FieldSlotStr,
-        community_name: CommunityNameStr | CtxCommunityNameT,
-        list_name: ListNameStr | CtxListNameT,
-        target_user: BasicUserData | CTX_DEFAULT,
+        community_name: GenericCommunityNameT[CtxCommunityNameT],
+        list_name: GenericListNameT[CtxListNameT],
+        target_user: GenericUserLookupT[CtxUserLookupT],
     ) -> MemberTaskInfo:
         pass
 
     def get_info(
         self,
         syn: FieldSlotStr,
-        community_name: CommunityNameStr | CtxCommunityNameT,
-        list_name: ListNameStr | CtxListNameT,
-        target_user: BasicUserData | CTX_DEFAULT | None = None,
+        community_name: GenericCommunityNameT[CtxCommunityNameT],
+        list_name: GenericListNameT[CtxListNameT],
+        target_user: GenericUserLookupT[CtxUserLookupT] | None = None,
     ) -> TaskInfo | MemberTaskInfo:
-        community, lst, task = self._task_access_service.get_convenient(
-            community_name, list_name, syn, False
+        _, community, _, lst = self._ctx.user_community_member_list(
+            CTX_DEFAULT, community_name, list_name
         )
+
+        task = self._task_access_service.get_by_list_and_syn_or_raise(lst, syn)
 
         ATTRIBUTE_TYPES: t.AbstractSet[AttributeType]
         ATTRIBUTE_KINDS: t.AbstractSet[AttributeKind]
@@ -961,7 +973,7 @@ class FieldMappingService[
 
             target_member_and_member_task = (
                 self._member_task_access_service.get_member_task_or_raise(
-                    target_user, community.community_id, task.task_id
+                    target_user, community, task.task_id
                 )
             )
 
@@ -987,13 +999,21 @@ class FieldMappingService[
         if target_member_and_member_task is not None:
             _, member_task = target_member_and_member_task
 
+            optional_given_by: tuple[UserEntity, MemberEntity] | None = None
+
+            if member_task.given_by is not None:
+                given_by_member = self._member_repository.get_by_member_id_or_raise(
+                    member_task.given_by
+                )
+                given_by_user = self._user_repository.get_by_user_id_or_raise(
+                    given_by_member.user_id
+                )
+
+                optional_given_by = (given_by_user, given_by_member)
+
             user_kinded_field_mapping = self._field_mapping_extraction_service.get_user_kinded_field_mapping_single(
                 member_task,
-                OptionalUserMemberWrapper(
-                    None
-                    if member_task.given_by is None
-                    else 
-                ),
+                OptionalUserMemberWrapper(optional_given_by),
                 attrs,
             )
 
@@ -1048,8 +1068,8 @@ class FieldMappingService[
         filter: FilterT | None,
         sort: t.Sequence[tuple[AttributeSynStr, bool]],
         yield_: t.Sequence[AttributeSynStr],
-        community_name: CommunityNameStr | CtxCommunityNameT,
-        list_name: ListNameStr | ListDefaultT,
+        community_name: GenericCommunityNameT[CtxCommunityNameT],
+        list_name: GenericListNameT[CtxListNameT],
     ) -> frozendict[
         AttributeEntity[TaskAttributeTypeT],
         tuple[tuple[SlotTypeT, ...], ...],
@@ -1062,9 +1082,9 @@ class FieldMappingService[
         filter: FilterT | None,
         sort: t.Sequence[tuple[AttributeSynStr, bool]],
         yield_: t.Sequence[AttributeSynStr],
-        community_name: CommunityNameStr | CtxCommunityNameT,
-        list_name: ListNameStr | ListDefaultT,
-        target_user: BasicUserData | CTX_DEFAULT,
+        community_name: GenericCommunityNameT[CtxCommunityNameT],
+        list_name: GenericListNameT[CtxListNameT],
+        target_user: GenericUserLookupT[CtxUserLookupT],
         missing: t.Literal[False],
     ) -> frozendict[
         AttributeEntity[AnyAttributeTypeT],
@@ -1078,9 +1098,9 @@ class FieldMappingService[
         filter: FilterT | None,
         sort: t.Sequence[tuple[AttributeSynStr, bool]],
         yield_: t.Sequence[AttributeSynStr],
-        community_name: CommunityNameStr | CtxCommunityNameT,
-        list_name: ListNameStr | ListDefaultT,
-        target_user: BasicUserData | CTX_DEFAULT,
+        community_name: GenericCommunityNameT[CtxCommunityNameT],
+        list_name: GenericListNameT[CtxListNameT],
+        target_user: GenericUserLookupT[CtxUserLookupT],
         missing: t.Literal[True],
     ) -> frozendict[
         AttributeEntity[TaskAttributeTypeT],
@@ -1095,9 +1115,9 @@ class FieldMappingService[
         filter: FilterT | None,
         sort: t.Sequence[tuple[AttributeSynStr, bool]],
         yield_: t.Sequence[AttributeSynStr],
-        community_name: CommunityNameStr | CtxCommunityNameT,
-        list_name: ListNameStr | ListDefaultT,
-        target_user: BasicUserData | CTX_DEFAULT | None = None,
+        community_name: GenericCommunityNameT[CtxCommunityNameT],
+        list_name: GenericListNameT[CtxListNameT],
+        target_user: GenericUserLookupT[CtxUserLookupT] | None = None,
         missing: bool = False,
     ) -> (
         frozendict[
@@ -1110,8 +1130,8 @@ class FieldMappingService[
         ]
     ):
         logger.info(self.get_summaries.__qualname__)
-        community, lst = self._list_access_service.get_convenient(
-            community_name, list_name
+        _, community, _, lst = self._ctx.user_community_member_list(
+            CTX_DEFAULT, community_name, list_name
         )
 
         ATTRIBUTE_TYPES: t.AbstractSet[AttributeType]
@@ -1130,7 +1150,7 @@ class FieldMappingService[
 
         if target_user is not None:
             if target_user is CTX_DEFAULT:
-                user = self._ctx.user()
+                user = self._ctx.user(CTX_DEFAULT)
                 target_user = BasicUserData(user.user_id, user.name)
 
             target_member = self._member_existence_service.get_or_create(

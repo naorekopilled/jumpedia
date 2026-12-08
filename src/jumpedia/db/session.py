@@ -28,7 +28,7 @@ def init_db() -> None:
 
 
 @contextmanager
-def get_session() -> t.Generator[Session, None, None]:
+def get_session() -> t.Generator[Session]:
     session = SessionLocal()
 
     try:

@@ -1,16 +1,15 @@
-from jumpedia.domain.entities.base import BaseEntity
+from dataclasses import dataclass
 
-lazy from jumpedia.domain.enums.attribute import AttributeKind, AttributeType
+from jumpedia.domain.entities.base import BaseEntity
 from jumpedia.domain.errors.internal import AttributeTypeKindMismatch
 from jumpedia.domain.typing.attribute import AnyAttributeTypeT, AttributeID
-
+lazy from jumpedia.domain.enums.attribute import AttributeKind
 lazy from jumpedia.domain.typing.list import ListID
 lazy from jumpedia.domain.value_objects.attribute import (
     AttributeFieldConfig,
     AttributeSynStr,
 )
 lazy from jumpedia.domain.value_objects.position import Position
-from dataclasses import dataclass
 
 
 @dataclass(frozen=True, slots=True)

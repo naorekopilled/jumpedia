@@ -1,5 +1,3 @@
-import asyncio
-import enum
 import itertools
 import logging
 import typing as t
@@ -132,7 +130,7 @@ async def object_browse(
     logger.info("Creating pastees async...")
     try:
         link = paste.create_and_get_link(tuple(data), zip(*data.values(), strict=True))
-    except Exception as e:
+    except Exception:
         raise PasteApiUnreachable(Str("paste"))
 
     count: int = len(
@@ -145,7 +143,7 @@ async def object_browse(
     await info(
         interaction,
         header,
-        t"A total of {F.string(str(count), embedded=False)} {F.format(formattable, plural=plural)} {F.raw("were" if plural else "was")} found with the specified criteria:\n{F.raw(link)}",
+        t"A total of {F.string(str(count), embedded=False)} {F.format(formattable, plural=plural)} {F.raw('were' if plural else 'was')} found with the specified criteria:\n{F.raw(link)}",
         {"suppress_embeds": True},
     )
 
