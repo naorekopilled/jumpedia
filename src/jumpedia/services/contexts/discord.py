@@ -17,6 +17,8 @@ from jumpedia.domain.typing.community import CommunityID
 from jumpedia.domain.typing.member import MemberID
 from jumpedia.domain.typing.server import ServerID
 from jumpedia.domain.typing.user import UserID
+from jumpedia.domain.value_objects.community import CommunityNameStr
+from jumpedia.domain.value_objects.list import ListNameStr
 from jumpedia.repositories.community import CommunityRepository
 from jumpedia.repositories.dtos.member import MemberInsert
 from jumpedia.repositories.dtos.user import UserInsert
@@ -28,14 +30,12 @@ from jumpedia.services.contexts.containers import (
     UserCommunityMemberList,
 )
 from jumpedia.services.contexts.typing import (
-    GenericCommunityNameT,
-    GenericListNameT,
-    GenericUserLookupT,
+    UserCreationDataT,
 )
 
-type DiscordUserLookupT = GenericUserLookupT[t.Never]
-type DiscordCommunityLookupT = GenericCommunityNameT[CTX_DEFAULT]
-type DiscordListNameT = GenericListNameT[CTX_DEFAULT]
+type DiscordUserLookupT = UserCreationDataT | CTX_DEFAULT
+type DiscordCommunityNameT = CommunityNameStr | CTX_DEFAULT
+type DiscordListNameT = ListNameStr | CTX_DEFAULT
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,7 +48,7 @@ class DiscordServiceContext:
         ] = field(init=False, default_factory=dict)
 
         communities: dict[
-            DiscordCommunityLookupT,
+            DiscordCommunityNameT,
             CommunityEntity | None,
         ] = field(init=False, default_factory=dict)
 
@@ -115,7 +115,7 @@ class DiscordServiceContext:
     @t.overload
     def community(
         self,
-        community_name: DiscordCommunityLookupT,
+        community_name: DiscordCommunityNameT,
         *,
         optional: t.Literal[False] = False,
     ) -> CommunityEntity: ...
@@ -123,14 +123,14 @@ class DiscordServiceContext:
     @t.overload
     def community(
         self,
-        community_name: DiscordCommunityLookupT,
+        community_name: DiscordCommunityNameT,
         *,
         optional: t.Literal[True],
     ) -> CommunityEntity | None: ...
 
     def community(
         self,
-        community_name: DiscordCommunityLookupT,
+        community_name: DiscordCommunityNameT,
         *,
         optional: bool = False,
     ) -> CommunityEntity | None:
@@ -246,7 +246,7 @@ class DiscordServiceContext:
     def user_community_member(
         self,
         user_lookup: DiscordUserLookupT,
-        community_name: DiscordCommunityLookupT,
+        community_name: DiscordCommunityNameT,
     ) -> UserCommunityMember:
         user = self.user(user_lookup)
         community = self.community(community_name)
@@ -256,7 +256,7 @@ class DiscordServiceContext:
     def user_community_member_list(
         self,
         user_lookup: DiscordUserLookupT,
-        community_name: DiscordCommunityLookupT,
+        community_name: DiscordCommunityNameT,
         list_name: DiscordListNameT,
     ) -> UserCommunityMemberList:
         user, community, member = self.user_community_member(

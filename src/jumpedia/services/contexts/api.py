@@ -24,14 +24,12 @@ from jumpedia.services.contexts.containers import (
     UserCommunityMemberList,
 )
 from jumpedia.services.contexts.typing import (
-    GenericCommunityNameT,
-    GenericListNameT,
-    GenericUserLookupT,
+    UserCreationDataT,
 )
 
-type ApiUserLookupT = GenericUserLookupT[UserID]
-type ApiCommunityNameT = GenericCommunityNameT[t.Never]
-type ApiListNameT = GenericListNameT[t.Never]
+type ApiUserLookupT = UserCreationDataT | CTX_DEFAULT | UserID
+type ApiCommunityNameT = CommunityNameStr
+type ApiListNameT = ListNameStr
 
 
 @dataclass(frozen=True, slots=True)

@@ -15,8 +15,6 @@ from jumpedia.services.contexts.containers import (
     UserCommunityMember,
     UserCommunityMemberList,
 )
-lazy from jumpedia.services.contexts.api import ApiServiceContext
-lazy from jumpedia.services.contexts.discord import DiscordServiceContext
 
 
 class UserCreationDataT(t.Protocol):
@@ -27,9 +25,35 @@ class UserCreationDataT(t.Protocol):
     def name(self) -> UserNameStr: ...
 
 
-type GenericUserLookupT[T = t.Never] = UserCreationDataT | CTX_DEFAULT | T
-type GenericCommunityNameT[T = t.Never] = CommunityNameStr | T
-type GenericListNameT[T = t.Never] = ListNameStr | T
+if t.TYPE_CHECKING:
+    from ty_extensions import Intersection
+
+    lazy from jumpedia.services.contexts.api import (
+        ApiCommunityNameT,
+        ApiListNameT,
+        ApiServiceContext,
+        ApiUserLookupT,
+    )
+    lazy from jumpedia.services.contexts.discord import (
+        DiscordCommunityNameT,
+        DiscordListNameT,
+        DiscordServiceContext,
+        DiscordUserLookupT,
+    )
+
+    type GenericUserLookupT[T = t.Never] = (
+        Intersection[DiscordUserLookupT, ApiUserLookupT] | T
+    )
+    type GenericCommunityNameT[T = t.Never] = (
+        Intersection[DiscordCommunityNameT, ApiCommunityNameT] | T
+    )
+    type GenericListNameT[T = t.Never] = (
+        Intersection[DiscordListNameT, ApiListNameT] | T
+    )
+else:
+    type GenericUserLookupT = t.Any
+    type GenericCommunityNameT = t.Any
+    type GenericListNameT = t.Any
 
 
 @t.runtime_checkable
