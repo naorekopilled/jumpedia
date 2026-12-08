@@ -46,7 +46,7 @@ from jumpedia.repositories.dtos.member_task import MemberTaskInsert
 lazy from jumpedia.repositories.member_field_slot import MemberFieldSlotRepository
 lazy from jumpedia.repositories.member_task import MemberTaskRepository
 lazy from jumpedia.repositories.task import TaskRepository
-from jumpedia.services.contexts.typing import GenericServiceContextT
+from jumpedia.services.contexts.typing import GenericServiceContextT, UserCreationDataT
 from jumpedia.services.dtos.bulk import BulkLine
 from jumpedia.services.dtos.member import MemberData
 from jumpedia.services.dtos.member_task import (
@@ -352,8 +352,12 @@ class MemberTaskPrepareService[
         ATTRIBUTE_TYPES: t.Final = AttributeType.USER.as_set()
         ATTRIBUTE_KINDS: t.Final = AttributeKind.NONE_KINDED
 
+        _, community, actor_member = self._ctx.user_community_member(CTX_DEFAULT, community_name)
+
         # --- Get Data --- #
         target_member, lists, list_ids = self._get_lists(
+            community, 
+            actor_member,
             {line.value[2] for line in lines}, target_user
         )
 
@@ -406,18 +410,20 @@ class MemberTaskPrepareService[
 
         return (
             PreparedBulkGiveTasks(
-                target_member.member_id, self._ctx.member().member_id, tuple(verified)
+                target_member.member_id, actor_member.member_id, tuple(verified)
             ),
             target_member,
         )
 
     def bulk_take_from_user(
         self,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         target_user: BasicUserData | CTX_DEFAULT,
-        lines: t.Sequence[BulkLine[FieldSlotStr, ListNameStr | ListDefaultT]],
+        lines: t.Sequence[BulkLine[FieldSlotStr, ListNameStr | CtxListNameT]],
     ) -> tuple[PreparedBulkTakeTasks, MemberEntity]:
-        # --- Get Data --- #
-        target_member, lists, list_ids = self._get_lists(
+        _, community, actor_member = self._ctx.user_community_member(CTX_DEFAULT, community_name)
+        
+        target_member, lists, list_ids = self._get_lists(community, actor_member,
             {line.value[1] for line in lines}, target_user
         )
 
@@ -463,17 +469,20 @@ class MemberTaskPrepareService[
 
     def bulk_edit_member_field_mapping(
         self,
+        community_name: CommunityNameStr | CtxCommunityNameT,
         edit_mode: FieldMappingEditMode,
         target_user: BasicUserData | CTX_DEFAULT,
         lines: t.Sequence[
-            BulkLine[FieldSlotStr, RawFieldMappingT, ListNameStr | ListDefaultT]
+            BulkLine[FieldSlotStr, RawFieldMappingT, ListNameStr | CtxListNameT]
         ],
     ) -> tuple[PreparedBulkEditMemberFieldMappings, MemberEntity]:
         ATTRIBUTE_TYPES: t.Final = AttributeType.USER.as_set()
         ATTRIBUTE_KINDS: t.Final = AttributeKind.NONE_KINDED
 
+        _, community, actor_member = self._ctx.user_community_member(CTX_DEFAULT, community_name)
+
         # --- Get Data --- #
-        target_member, lists, list_ids = self._get_lists(
+        target_member, lists, list_ids = self._get_lists(community, actor_member,
             {line.value[2] for line in lines}, target_user
         )
 
@@ -644,17 +653,12 @@ class MemberTaskAccessService[
     
     def get_member_task_or_raise(
         self,
-        target_user: BasicUserData | CTX_DEFAULT,
-        community_id: CommunityID,
+        target_user: UserCreationDataT | CtxUserLookupT,
+        community: CommunityEntity,
         task_id: TaskID,
     ) -> tuple[MemberEntity, MemberTaskEntity]:
-        target_member = (
-            self._ctx.member()
-            if target_user is CTX_DEFAULT
-            else self._member_existence_service.get_or_create(
-                MemberData(target_user, community_id)
-            )
-        )
+        target_member = self._ctx.member(target_user, community)
+
         member_task = self._member_task_repository.get_by_member_id_and_task_id(
             target_member.member_id, task_id
         )

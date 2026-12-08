@@ -50,7 +50,7 @@ from jumpedia.domain.value_objects.filter import (
     OrFilter,
 )
 from jumpedia.domain.value_objects.list import ListNameStr
-from jumpedia.domain.value_objects.member import OptionalMemberWrapper
+from jumpedia.domain.value_objects.member import OptionalUserMemberWrapper
 from jumpedia.domain.value_objects.string import NormHash, RealStr
 from jumpedia.repositories.attribute import AttributeRepository
 from jumpedia.repositories.collection_entry import CollectionEntryRepository
@@ -59,6 +59,7 @@ from jumpedia.repositories.member import MemberRepository
 from jumpedia.repositories.member_field_slot import MemberFieldSlotRepository
 from jumpedia.repositories.member_task import MemberTaskRepository
 from jumpedia.repositories.task import TaskRepository
+from jumpedia.services.contexts.typing import GenericServiceContextT
 from jumpedia.services.dtos.member import MemberData
 from jumpedia.services.dtos.member_task import MemberTaskInfo
 from jumpedia.services.dtos.task import TaskInfo
@@ -319,7 +320,7 @@ class FieldMappingExtractionService:
     def get_user_kinded_field_mapping_single(
         self,
         member_task: MemberTaskEntity,
-        given_by: OptionalMemberWrapper,
+        given_by: OptionalUserMemberWrapper,
         attributes: t.Iterable[AttributeEntity[AnyAttributeTypeT]],
     ) -> MutableFieldMappingIDToStringsT:
         static_field_mapping: MutableFieldMappingIDToStringsT = {}
@@ -402,7 +403,7 @@ class FieldMappingExtractionService:
     def get_user_kinded_field_mapping_many(
         self,
         member_tasks: t.Sequence[MemberTaskEntity],
-        member_task_id_to_given_by: t.Mapping[MemberTaskID, OptionalMemberWrapper],
+        member_task_id_to_given_by: t.Mapping[MemberTaskID, OptionalUserMemberWrapper],
         attributes: t.Iterable[AttributeEntity[AnyAttributeTypeT]],
     ) -> frozendict[TaskID, MutableFieldMappingIDToStringsT]:
         mapping: frozendict[TaskID, MutableFieldMappingIDToStringsT] = frozendict(
@@ -876,10 +877,15 @@ class FieldMappingTransformationService:
 
 @dataclass(frozen=True, slots=True, eq=False)
 class FieldMappingService[
-    CtxCommunityNameT: (CTX_DEFAULT, t.Never) = t.Never,
-    ListDefaultT: (CTX_DEFAULT, t.Never) = t.Never,
+    CtxUserLookupT,
+    CtxCommunityNameT,
+    CtxListNameT,
 ]:
-    _ctx: AnyServiceContextT
+    _ctx: GenericServiceContextT[
+        CtxUserLookupT,
+        CtxCommunityNameT,
+        CtxListNameT,
+    ]
 
     _attribute_repository: AttributeRepository
     _collection_entry_repository: CollectionEntryRepository
@@ -889,20 +895,32 @@ class FieldMappingService[
     _member_task_repository: MemberTaskRepository
     _task_repository: TaskRepository
 
-    _list_access_service: ListAccessService[CtxCommunityNameT, ListDefaultT]
+    _list_access_service: ListAccessService[
+        CtxUserLookupT,
+        CtxCommunityNameT,
+        CtxListNameT,
+    ]
     _field_mapping_extraction_service: FieldMappingExtractionService
     _field_mapping_transformation_service: FieldMappingTransformationService
     _member_existence_service: MemberExistenceService
-    _member_task_access_service: MemberTaskAccessService
+    _member_task_access_service: MemberTaskAccessService[
+        CtxUserLookupT,
+        CtxCommunityNameT,
+        CtxListNameT,
+    ]
     _slot_type_service: SlotTypeService
-    _task_access_service: TaskAccessService[CtxCommunityNameT, ListDefaultT]
+    _task_access_service: TaskAccessService[
+        CtxUserLookupT,
+        CtxCommunityNameT,
+        CtxListNameT,
+    ]
 
     @t.overload
     def get_info(
         self,
         syn: FieldSlotStr,
         community_name: CommunityNameStr | CtxCommunityNameT,
-        list_name: ListNameStr | ListDefaultT,
+        list_name: ListNameStr | CtxListNameT,
     ) -> TaskInfo:
         pass
 
@@ -911,7 +929,7 @@ class FieldMappingService[
         self,
         syn: FieldSlotStr,
         community_name: CommunityNameStr | CtxCommunityNameT,
-        list_name: ListNameStr | ListDefaultT,
+        list_name: ListNameStr | CtxListNameT,
         target_user: BasicUserData | CTX_DEFAULT,
     ) -> MemberTaskInfo:
         pass
@@ -920,7 +938,7 @@ class FieldMappingService[
         self,
         syn: FieldSlotStr,
         community_name: CommunityNameStr | CtxCommunityNameT,
-        list_name: ListNameStr | ListDefaultT,
+        list_name: ListNameStr | CtxListNameT,
         target_user: BasicUserData | CTX_DEFAULT | None = None,
     ) -> TaskInfo | MemberTaskInfo:
         community, lst, task = self._task_access_service.get_convenient(
@@ -971,10 +989,10 @@ class FieldMappingService[
 
             user_kinded_field_mapping = self._field_mapping_extraction_service.get_user_kinded_field_mapping_single(
                 member_task,
-                (
+                OptionalUserMemberWrapper(
                     None
                     if member_task.given_by is None
-                    else self._member_repository.get_by_member_id(member_task.given_by)
+                    else 
                 ),
                 attrs,
             )

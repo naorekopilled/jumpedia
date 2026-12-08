@@ -49,7 +49,7 @@ from jumpedia.repositories.dtos.field_slot import FieldSlotInsert
 lazy from jumpedia.repositories.field_slot import FieldSlotRepository
 from jumpedia.repositories.task import TaskRepository
 
-lazy from jumpedia.services.contexts import DiscordServiceContext, GenericServiceContextT
+lazy from jumpedia.services.contexts.typing import GenericServiceContextT
 from jumpedia.services.dtos.attribute import (
     AttributeInfo,
     AttributeSummary,

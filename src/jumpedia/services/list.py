@@ -9,7 +9,6 @@ from jumpedia.domain.enums.concept import Concept
 from jumpedia.domain.enums.rank import CommunityRank
 from jumpedia.domain.errors.business import (
     CountLimitReached,
-    NoDefaultSelectedList,
     NotFoundByName,
     SynAlreadyTaken,
 )
@@ -25,10 +24,7 @@ from jumpedia.repositories.dtos.list import ListInsert
 
 lazy from jumpedia.repositories.list import ListRepository
 lazy from jumpedia.repositories.task import TaskRepository
-from jumpedia.services.contexts import (
-    AnyServiceContextT,
-    ApiServiceContext,
-    DiscordServiceContext,
+from jumpedia.services.contexts.typing import (
     GenericServiceContextT,
 )
 

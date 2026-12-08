@@ -25,16 +25,9 @@ lazy from jumpedia.repositories.list import ListRepository
 lazy from jumpedia.repositories.member import MemberRepository
 lazy from jumpedia.repositories.server import ServerRepository
 lazy from jumpedia.repositories.task import TaskRepository
-lazy from jumpedia.services.contexts import (
-    AnyServiceContextT,
-    ApiServiceContext,
-    DefaultCommunityNameT,
-    DefaultListNameT,
-    DefaultUserLookupT,
-    GenericServiceContextT,
-    DiscordServiceContext,
-    UserCreationDataT,
-)
+from jumpedia.services.contexts.api import ApiServiceContext
+from jumpedia.services.contexts.discord import DiscordServiceContext
+lazy from jumpedia.services.contexts.typing import GenericServiceContextT, AnyServiceContextT
 from jumpedia.services.dtos.community import (
     CommunityInfo,
     CommunitySummary,
