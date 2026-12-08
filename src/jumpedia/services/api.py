@@ -7,13 +7,14 @@ from jumpedia.domain.errors.business import (
     UserAlreadyHasApiKey,
     UserDoesNotHaveApiKey,
 )
+from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.domain.typing.user import UserID
 from jumpedia.domain.value_objects.api_key import NakedApiKey
 from jumpedia.domain.value_objects.community import CommunityNameStr
 
 lazy from jumpedia.repositories.api_key import ApiKeyRepository
 from jumpedia.repositories.dtos.api_key import ApiKeyInsert
-from jumpedia.services.contexts import UserServiceContextT
+from jumpedia.services.contexts.typing import GenericServiceContextT
 from jumpedia.services.dtos.member import MemberData
 from jumpedia.services.dtos.user import BasicUserData, UserData
 
@@ -24,7 +25,7 @@ from jumpedia.services.user import UserExistenceService
 
 @dataclass(frozen=True, slots=True, eq=False)
 class ApiService:
-    _ctx: UserServiceContextT
+    _ctx: GenericServiceContextT
 
     _api_key_repository: ApiKeyRepository
 
@@ -61,7 +62,7 @@ class ApiService:
         self,
     ) -> UserEntity:
         self._permission_service.ensure_meta_rank(
-            self._ctx.user(), MetaRank.ADMINISTRATOR
+            self._ctx.user(CTX_DEFAULT), MetaRank.ADMINISTRATOR
         )
 
-        return self._ctx.user()
+        return self._ctx.user(CTX_DEFAULT)

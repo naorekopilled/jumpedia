@@ -46,7 +46,7 @@ from jumpedia.repositories.dtos.member_task import MemberTaskInsert
 lazy from jumpedia.repositories.member_field_slot import MemberFieldSlotRepository
 lazy from jumpedia.repositories.member_task import MemberTaskRepository
 lazy from jumpedia.repositories.task import TaskRepository
-from jumpedia.services.contexts import AnyServiceContextT, GenericServiceContextT
+from jumpedia.services.contexts.typing import GenericServiceContextT
 from jumpedia.services.dtos.bulk import BulkLine
 from jumpedia.services.dtos.member import MemberData
 from jumpedia.services.dtos.member_task import (
@@ -73,7 +73,11 @@ class MemberTaskService[
     CtxCommunityNameT,
     CtxListNameT,
 ]:
-    _ctx: AnyServiceContextT
+    _ctx: GenericServiceContextT[
+        CtxUserLookupT,
+        CtxCommunityNameT,
+        CtxListNameT,
+    ]
 
     _attribute_repository: AttributeRepository
     _collection_entry_repository: CollectionEntryRepository
@@ -96,17 +100,16 @@ class MemberTaskService[
         user_field_mapping: RawFieldMappingT,
         target_user: BasicUserData | CTX_DEFAULT,
     ) -> tuple[MemberEntity, TaskEntity]:
-        _, lst, task = self._task_access_service.get_convenient(
-            community_name, list_name, syn, False
-        )
+        _, community, actor_member, lst = self._ctx.user_community_member_list(CTX_DEFAULT, community_name, list_name)
 
         target_member = self._member_access_service.get_target_member_if_actor_member_is_permitted_to_act_for_others(
+            community,
             target_user
         )
 
-        given_by_id = self._ctx.member().member_id
-
         del target_user
+
+        task = self._task_access_service.get_by_list_and_syn_or_raise(lst, syn)
 
         _ensure_not_given(
             target_member,
@@ -135,7 +138,7 @@ class MemberTaskService[
 
         member_task = self._member_task_repository.create(
             MemberTaskInsert(
-                target_member.member_id, task.list_id, task.task_id, given_by_id
+                target_member.member_id, task.list_id, task.task_id, actor_member.member_id
             )
         )
 
@@ -162,18 +165,19 @@ class MemberTaskService[
         self,
         task_syn: FieldSlotStr,
         community_name: CommunityNameStr | CtxCommunityNameT,
-        list_name: ListNameStr | ListDefaultT,
+        list_name: ListNameStr | CtxListNameT,
         target_user: BasicUserData | CTX_DEFAULT,
     ) -> tuple[MemberEntity, TaskEntity]:
-        _, _, task = self._task_access_service.get_convenient(
-            community_name, list_name, task_syn, False
-        )
+        _, community, actor_member, lst = self._ctx.user_community_member_list(CTX_DEFAULT, community_name, list_name)
 
         target_member = self._member_access_service.get_target_member_if_actor_member_is_permitted_to_act_for_others(
-            target_user
+            community,
+            target_user,
         )
 
         del target_user
+
+        task = self._task_access_service.get_by_list_and_syn_or_raise(lst, task_syn)
 
         member_task = _ensure_given(
             target_member,
@@ -193,17 +197,18 @@ class MemberTaskService[
         target_user: BasicUserData | CTX_DEFAULT,
         task_syn: FieldSlotStr,
         community_name: CommunityNameStr | CtxCommunityNameT,
-        list_name: ListNameStr | ListDefaultT,
+        list_name: ListNameStr | CtxListNameT,
     ) -> tuple[MemberEntity, TaskEntity]:
-        _, lst, task = self._task_access_service.get_convenient(
-            community_name, list_name, task_syn, False
-        )
+        actor_user, community, member_task, lst = self._ctx.user_community_member_list(CTX_DEFAULT, community_name, list_name)
 
         target_member = self._member_access_service.get_target_member_if_actor_member_is_permitted_to_act_for_others(
+            community,
             target_user
         )
 
         del target_user
+
+        task = self._task_access_service.get_by_list_and_syn_or_raise(lst, task_syn)
 
         member_task = _ensure_given(
             target_member,
