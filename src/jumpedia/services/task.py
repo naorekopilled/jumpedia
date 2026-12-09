@@ -35,13 +35,13 @@ from jumpedia.domain.value_objects.attribute import AttributeSynStr
 from jumpedia.domain.value_objects.field_slot import FieldSlotStr
 from jumpedia.domain.value_objects.filter import FilterT
 from jumpedia.domain.value_objects.index import Index
-from jumpedia.domain.value_objects.list import ListNameStr
 from jumpedia.repositories.dtos.field_slot import FieldSlotInsert
 from jumpedia.repositories.dtos.task import TaskAliasInsert, TaskInsert
 from jumpedia.services.contexts.typing import (
     GenericCommunityNameT,
     GenericListNameT,
     GenericServiceContextT,
+    NoDefaultGenericListNameT,
 )
 from jumpedia.services.dtos.bulk import BulkLine
 from jumpedia.services.dtos.task import (
@@ -83,18 +83,15 @@ class TaskService[
     _field_slot_repository: FieldSlotRepository
     _task_repository: TaskRepository
 
-    _edit_mode_service: EditModeService
     _field_mapping_build_service: FieldMappingBuildService
-    _list_access_service: ListAccessService
     _permission_service: PermissionService
-    _strs_service: StrsService
     _task_access_service: TaskAccessService
 
     def create(
         self,
-        task_name: FieldSlotStr,
         community_name: GenericCommunityNameT[CtxCommunityNameT],
-        list_name: ListNameStr,
+        list_name: NoDefaultGenericListNameT[CtxListNameT],
+        name: FieldSlotStr,
         aliases: t.Sequence[FieldSlotStr],
         field_mapping: RawFieldMappingT,
     ) -> TaskEntity:
@@ -112,10 +109,10 @@ class TaskService[
         self._task_access_service.verify_new_task(
             community,
             self._task_repository.count_by_list(lst.list_id),
-            task_name,
+            name,
             aliases,
             self._task_repository.get_first_by_list_id_and_any_syn(
-                lst.list_id, (task_name, *aliases), None
+                lst.list_id, (name, *aliases), None
             ),
         )
 
@@ -140,7 +137,7 @@ class TaskService[
         del field_mapping
 
         # --- Create Task ---
-        task_entity = self._task_repository.create(TaskInsert(lst.list_id, task_name))
+        task_entity = self._task_repository.create(TaskInsert(lst.list_id, name))
 
         # --- Create Task Aliases ---
         self._task_repository.create_many_aliases(
@@ -174,10 +171,10 @@ class TaskService[
 
     def edit_name(
         self,
-        task_name: FieldSlotStr,
-        new_name: FieldSlotStr,
         community_name: GenericCommunityNameT[CtxCommunityNameT],
-        list_name: ListNameStr,
+        list_name: NoDefaultGenericListNameT[CtxListNameT],
+        current_name: FieldSlotStr,
+        new_name: FieldSlotStr,
     ) -> FieldSlotStr:
         actor_user, _, actor_member, lst = self._ctx.user_community_member_list(
             CTX_DEFAULT, community_name, list_name
@@ -187,7 +184,9 @@ class TaskService[
             actor_user, actor_member, CommunityRank.MODERATOR
         )
 
-        task = self._task_access_service.get_by_list_and_name_or_raise(lst, task_name)
+        task = self._task_access_service.get_by_list_and_name_or_raise(
+            lst, current_name
+        )
 
         self._task_access_service.verify_new_name(
             task,
@@ -201,11 +200,11 @@ class TaskService[
 
     def edit_aliases(
         self,
+        community_name: GenericCommunityNameT[CtxCommunityNameT],
+        list_name: NoDefaultGenericListNameT[CtxListNameT],
+        name: FieldSlotStr,
         new_aliases: tuple[FieldSlotStr, ...],
         edit_mode: AliasEditMode,
-        task_name: FieldSlotStr,
-        community_name: GenericCommunityNameT[CtxCommunityNameT],
-        list_name: ListNameStr,
     ) -> TaskEntity:
         actor_user, community, actor_member, lst = self._ctx.user_community_member_list(
             CTX_DEFAULT, community_name, list_name
@@ -215,7 +214,7 @@ class TaskService[
             actor_user, actor_member, CommunityRank.MODERATOR
         )
 
-        task = self._task_access_service.get_by_list_and_name_or_raise(lst, task_name)
+        task = self._task_access_service.get_by_list_and_name_or_raise(lst, name)
 
         current_aliases = self._task_repository.get_aliases_by_task_id(task.task_id)
         new_aliases = self._task_access_service.get_new_aliases(
@@ -244,11 +243,11 @@ class TaskService[
 
     def edit_field_mapping(
         self,
+        community_name: GenericCommunityNameT[CtxCommunityNameT],
+        list_name: NoDefaultGenericListNameT[CtxListNameT],
+        name: FieldSlotStr,
         new_field_mapping: RawFieldMappingT,
         edit_mode: FieldMappingEditMode,
-        task_name: FieldSlotStr,
-        community_name: GenericCommunityNameT[CtxCommunityNameT],
-        list_name: ListNameStr,
     ) -> TaskEntity:
         actor_user, _, actor_member, lst = self._ctx.user_community_member_list(
             CTX_DEFAULT, community_name, list_name
@@ -258,7 +257,7 @@ class TaskService[
             actor_user, actor_member, CommunityRank.MODERATOR
         )
 
-        task = self._task_access_service.get_by_list_and_name_or_raise(lst, task_name)
+        task = self._task_access_service.get_by_list_and_name_or_raise(lst, name)
 
         ATTRIBUTE_TYPES: t.Final = AttributeType.TASK.as_set()
         ATTRIBUTE_KINDS: t.Final = AttributeKind.NONE_KINDED
@@ -390,7 +389,6 @@ class TaskPrepareService[
         CtxListNameT,
     ]
     _permission_service: PermissionService
-    _strs_service: StrsService
     _task_access_service: TaskAccessService[
         CtxUserLookupT,
         CtxCommunityNameT,
@@ -399,14 +397,14 @@ class TaskPrepareService[
 
     def delete(
         self,
-        task_name: FieldSlotStr,
         community_name: GenericCommunityNameT[CtxCommunityNameT],
-        list_name: ListNameStr,
+        list_name: NoDefaultGenericListNameT[CtxListNameT],
+        name: FieldSlotStr,
     ) -> tuple[PreparedDeleteTask, ListEntity, TaskEntity]:
         actor_user, _, actor_member, lst = self._ctx.user_community_member_list(
             CTX_DEFAULT, community_name, list_name
         )
-        task = self._task_access_service.get_by_list_and_name_or_raise(lst, task_name)
+        task = self._task_access_service.get_by_list_and_name_or_raise(lst, name)
 
         self._permission_service.ensure_community_rank(
             actor_user, actor_member, CommunityRank.MODERATOR
@@ -426,7 +424,7 @@ class TaskPrepareService[
         lines: t.Sequence[
             BulkLine[
                 FieldSlotStr,
-                ListNameStr,
+                NoDefaultGenericListNameT[CtxListNameT],
                 tuple[FieldSlotStr, ...],
                 RawFieldMappingT,
             ]
@@ -468,7 +466,7 @@ class TaskPrepareService[
             with blame(line):
                 task_name, list_name, aliases, field_mapping = line.value
 
-                lst = self._list_access_service.get_named_or_raise(lists, list_name)
+                lst = self._list_access_service.get_named_or_raise(list_name, lists)
                 list_new_syns = new_syns.setdefault(lst.list_id, set())
 
                 self._task_access_service.verify_new_task(
@@ -502,7 +500,11 @@ class TaskPrepareService[
     def bulk_edit_name(
         self,
         community_name: GenericCommunityNameT[CtxCommunityNameT],
-        lines: t.Sequence[BulkLine[FieldSlotStr, FieldSlotStr, ListNameStr]],
+        lines: t.Sequence[
+            BulkLine[
+                FieldSlotStr, FieldSlotStr, NoDefaultGenericListNameT[CtxListNameT]
+            ]
+        ],
     ) -> PreparedBulkEditTaskNames:
         # --- Get Data --- #
         _, lists, list_ids = self._get_lists(
@@ -521,7 +523,7 @@ class TaskPrepareService[
             with blame(line):
                 task_name, new_name, list_name = line.value
 
-                lst = self._list_access_service.get_named_or_raise(lists, list_name)
+                lst = self._list_access_service.get_named_or_raise(list_name, lists)
                 list_syn_to_task = syn_to_task.get(lst.list_id, {})
                 list_syn_to_task_id = syn_to_task_id[lst.list_id]
                 list_id_to_task = id_to_task[lst.list_id]
@@ -561,7 +563,11 @@ class TaskPrepareService[
         community_name: GenericCommunityNameT[CtxCommunityNameT],
         edit_mode: AliasEditMode,
         lines: t.Sequence[
-            BulkLine[FieldSlotStr, tuple[FieldSlotStr, ...], ListNameStr]
+            BulkLine[
+                FieldSlotStr,
+                tuple[FieldSlotStr, ...],
+                NoDefaultGenericListNameT[CtxListNameT],
+            ]
         ],
     ) -> PreparedBulkEditTaskAliases:
         # --- Get Data --- #
@@ -584,7 +590,7 @@ class TaskPrepareService[
             with blame(line):
                 task_name, new_aliases, list_name = line.value
 
-                lst = self._list_access_service.get_named_or_raise(lists, list_name)
+                lst = self._list_access_service.get_named_or_raise(list_name, lists)
                 list_syn_to_task = syn_to_task.setdefault(lst.list_id, {})
 
                 task = self._task_access_service.get_loaded_by_name_or_raise(
@@ -623,7 +629,11 @@ class TaskPrepareService[
         self,
         community_name: GenericCommunityNameT[CtxCommunityNameT],
         edit_mode: FieldMappingEditMode,
-        lines: t.Sequence[BulkLine[FieldSlotStr, ListNameStr, RawFieldMappingT]],
+        lines: t.Sequence[
+            BulkLine[
+                FieldSlotStr, NoDefaultGenericListNameT[CtxListNameT], RawFieldMappingT
+            ]
+        ],
     ) -> PreparedBulkEditTaskFieldMappings:
         ATTRIBUTE_TYPES: t.Final = AttributeType.TASK.as_set()
         ATTRIBUTE_KINDS: t.Final = AttributeKind.NONE_KINDED
@@ -661,7 +671,7 @@ class TaskPrepareService[
             with blame(line):
                 task_name, list_name, new_field_mapping = line.value
 
-                lst = self._list_access_service.get_named_or_raise(lists, list_name)
+                lst = self._list_access_service.get_named_or_raise(list_name, lists)
                 list_syn_to_attr = syn_to_attr.get(lst.list_id, frozendict())
 
                 task = self._task_access_service.get_loaded_by_name_or_raise(

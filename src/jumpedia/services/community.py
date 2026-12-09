@@ -19,9 +19,7 @@ from jumpedia.services.dtos.community import (
     CommunitySummary,
     PreparedDeleteCommunity,
 )
-from jumpedia.services.dtos.member import MemberData
-from jumpedia.services.dtos.user import BasicUserData
-from jumpedia.services.user import UserExistenceService
+from jumpedia.services.dtos.member import MemberCreationData
 lazy from jumpedia.repositories.community import CommunityRepository
 lazy from jumpedia.repositories.list import ListRepository
 lazy from jumpedia.repositories.member import MemberRepository
@@ -31,10 +29,12 @@ lazy from jumpedia.services.contexts.typing import (
     AnyServiceContextT,
     GenericCommunityNameT,
     GenericServiceContextT,
+    NoDefaultGenericListNameT,
+    NoDefaultGenericUserLookupT,
 )
 lazy from jumpedia.services.internal.permission import PermissionService
-lazy from jumpedia.services.list import ListAccessService, ListService
-lazy from jumpedia.services.member import MemberAccessService, MemberExistenceService
+lazy from jumpedia.services.list import ListService
+lazy from jumpedia.services.member import MemberExistenceService
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -52,32 +52,25 @@ class CommunityService[
     _community_repository: CommunityRepository
     _server_repository: ServerRepository
 
-    _list_access_service: ListAccessService[
-        CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
-    ]
     _list_service: ListService[
         CtxUserLookupT,
         CtxCommunityNameT,
         CtxListNameT,
     ]
-    _member_access_service: MemberAccessService
     _member_existence_service: MemberExistenceService
     _permission_service: PermissionService
-    _user_existence_service: UserExistenceService
 
     def create(
         self,
         name: CommunityNameStr,
-        owner: BasicUserData,
+        owner: NoDefaultGenericUserLookupT[CtxUserLookupT],
         limits: CommunityLimits,
     ) -> CommunityEntity:
         self._permission_service.ensure_meta_rank(
             self._ctx.user(CTX_DEFAULT), MetaRank.ADMINISTRATOR
         )
 
-        existing = self._community_repository.get_by_name(name)
+        existing = self._ctx.community(name, optional=True)
 
         if existing is not None:
             raise SynAlreadyTaken(existing, name, False, False)
@@ -109,14 +102,13 @@ class CommunityService[
             case _:
                 t.assert_never(ctx)
 
+        owner = self._ctx.user(owner)
+
         self._member_existence_service.get_or_create(
-            MemberData(
-                owner,
-                community.community_id,
-                CommunityRank.OWNER,
-                None,
+            MemberCreationData(
+                owner.user_id, community.community_id, CommunityRank.OWNER, None
             ),
-            overwrite_rank=True,
+            overwrite_community_rank=True,
             overwrite_selected_list=True,
         )
 
@@ -137,7 +129,7 @@ class CommunityService[
     def edit_default_selected_list(
         self,
         community_name: GenericCommunityNameT[CtxCommunityNameT],
-        list_name: ListNameStr,
+        list_name: NoDefaultGenericListNameT[CtxListNameT],
     ) -> tuple[CommunityEntity, ListEntity]:
         pass
 
@@ -150,7 +142,7 @@ class CommunityService[
     def edit_default_selected_list(
         self,
         community_name: GenericCommunityNameT[CtxCommunityNameT],
-        list_name: ListNameStr | None,
+        list_name: NoDefaultGenericListNameT[CtxListNameT] | None,
     ) -> tuple[CommunityEntity, ListEntity | None]:
         user, community, member = self._ctx.user_community_member(
             CTX_DEFAULT, community_name
@@ -160,13 +152,9 @@ class CommunityService[
             user, member, CommunityRank.ADMINISTRATOR
         )
 
-        community: CommunityEntity
-        lst: ListEntity | None
-
-        if list_name is None:
-            lst = None
-        else:
-            lst = self._ctx.list(community, member, list_name)
+        lst = (
+            None if list_name is None else self._ctx.list(community, member, list_name)
+        )
 
         self._community_repository.update_default_selected_list_id(
             community.community_id, None if lst is None else lst.list_id

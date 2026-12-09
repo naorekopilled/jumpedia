@@ -43,6 +43,7 @@ dependencies = [
 dev = [
     "ruff",
     "ty",
+    "ty-extensions>=0.4.0",
 ]
 
 [project.scripts]

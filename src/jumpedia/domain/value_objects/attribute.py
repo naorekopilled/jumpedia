@@ -50,7 +50,7 @@ class KindedAttributeDefaultProperties:
     field_config: AttributeFieldConfig
     position: Position
 
-    DEFAULTS: t.ClassVar[t.Final[tuple[KindedAttributeDefaultProperties, ...]]]  # type: ignore
+    DEFAULTS: t.ClassVar[t.Final[tuple[KindedAttributeDefaultProperties, ...]]]
 
 
 KindedAttributeDefaultProperties.DEFAULTS = (  # type: ignore

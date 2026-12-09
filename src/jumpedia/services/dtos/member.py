@@ -7,17 +7,13 @@ from jumpedia.domain.enums.rank import CommunityRank, ServerRank
 from jumpedia.domain.sentinels.unknown import UNKNOWN
 from jumpedia.domain.typing.community import CommunityID
 from jumpedia.domain.typing.list import ListID
-from jumpedia.services.dtos.user import BasicUserData
+from jumpedia.domain.typing.user import UserID
 
 
 @dataclass(frozen=True, slots=True)
-class BasicMemberData:
-    user: BasicUserData
+class MemberCreationData:
+    user_id: UserID
     community_id: CommunityID
-
-
-@dataclass(frozen=True, slots=True)
-class MemberData(BasicMemberData):
     community_rank: CommunityRank = CommunityRank.DEFAULT
     selected_list_id: ListID | None = None
 

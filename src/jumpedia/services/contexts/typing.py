@@ -1,5 +1,7 @@
 import typing as t
 
+from ty_extensions import Intersection, Not
+
 from jumpedia.domain.entities.community import CommunityEntity
 from jumpedia.domain.entities.list import ListEntity
 from jumpedia.domain.entities.member import MemberEntity
@@ -10,50 +12,40 @@ from jumpedia.domain.typing.server import ServerID
 from jumpedia.domain.typing.user import UserID
 from jumpedia.domain.value_objects.community import CommunityNameStr
 from jumpedia.domain.value_objects.list import ListNameStr
-from jumpedia.domain.value_objects.user import UserNameStr
 from jumpedia.services.contexts.containers import (
     UserCommunityMember,
     UserCommunityMemberList,
 )
+lazy from jumpedia.services.contexts.api import (
+    ApiCommunityNameT,
+    ApiListNameT,
+    ApiServiceContext,
+    ApiUserLookupT,
+)
+lazy from jumpedia.services.contexts.discord import (
+    DiscordCommunityNameT,
+    DiscordListNameT,
+    DiscordServiceContext,
+    DiscordUserLookupT,
+)
 
+type GenericUserLookupT[T = t.Never] = (
+    Intersection[DiscordUserLookupT, ApiUserLookupT] | T
+)
+type GenericCommunityNameT[T = t.Never] = (
+    Intersection[DiscordCommunityNameT, ApiCommunityNameT] | T
+)
+type GenericListNameT[T = t.Never] = Intersection[DiscordListNameT, ApiListNameT] | T
 
-class UserCreationDataT(t.Protocol):
-    @property
-    def user_id(self) -> UserID: ...
-
-    @property
-    def name(self) -> UserNameStr: ...
-
-
-if t.TYPE_CHECKING:
-    from ty_extensions import Intersection
-
-    lazy from jumpedia.services.contexts.api import (
-        ApiCommunityNameT,
-        ApiListNameT,
-        ApiServiceContext,
-        ApiUserLookupT,
-    )
-    lazy from jumpedia.services.contexts.discord import (
-        DiscordCommunityNameT,
-        DiscordListNameT,
-        DiscordServiceContext,
-        DiscordUserLookupT,
-    )
-
-    type GenericUserLookupT[T = t.Never] = (
-        Intersection[DiscordUserLookupT, ApiUserLookupT] | T
-    )
-    type GenericCommunityNameT[T = t.Never] = (
-        Intersection[DiscordCommunityNameT, ApiCommunityNameT] | T
-    )
-    type GenericListNameT[T = t.Never] = (
-        Intersection[DiscordListNameT, ApiListNameT] | T
-    )
-else:
-    type GenericUserLookupT = t.Any
-    type GenericCommunityNameT = t.Any
-    type GenericListNameT = t.Any
+type NoDefaultGenericUserLookupT[T = t.Never] = Intersection[
+    GenericUserLookupT[T], Not[CTX_DEFAULT]
+]
+type NoDefaultGenericCommunityNameT[T = t.Never] = Intersection[
+    GenericCommunityNameT[T], Not[CTX_DEFAULT]
+]
+type NoDefaultGenericListNameT[T = t.Never] = Intersection[
+    GenericListNameT[T], Not[CTX_DEFAULT]
+]
 
 
 @t.runtime_checkable
@@ -193,9 +185,9 @@ class GenericServiceContextT[
 
 
 class GenericServerServiceContextT[
-    UserLookupT = GenericUserLookupT,
-    CommunityNameT = GenericCommunityNameT,
-    ListNameT = GenericListNameT,
+    UserLookupT,
+    CommunityNameT,
+    ListNameT,
 ](
     ServerContextT,
     GenericServiceContextT[UserLookupT, CommunityNameT, ListNameT],

@@ -1,5 +1,5 @@
-import decimal
 import typing as t
+lazy import decimal
 
 lazy from jumpedia.domain.enums.attribute import AttributeKind, AttributeType
 lazy from jumpedia.domain.typing.common import ID

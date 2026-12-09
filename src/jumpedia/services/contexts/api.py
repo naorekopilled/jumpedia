@@ -12,7 +12,7 @@ from jumpedia.domain.errors.business import (
 )
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.domain.typing.community import CommunityID
-from jumpedia.domain.typing.user import UserID
+from jumpedia.domain.typing.user import UserCreationDataT, UserID
 from jumpedia.domain.value_objects.community import CommunityNameStr
 from jumpedia.domain.value_objects.list import ListNameStr
 from jumpedia.repositories.community import CommunityRepository
@@ -22,9 +22,6 @@ from jumpedia.repositories.user import UserRepository
 from jumpedia.services.contexts.containers import (
     UserCommunityMember,
     UserCommunityMemberList,
-)
-from jumpedia.services.contexts.typing import (
-    UserCreationDataT,
 )
 
 type ApiUserLookupT = UserCreationDataT | CTX_DEFAULT | UserID
@@ -73,7 +70,8 @@ class ApiServiceContext:
             return self._user.user_id
 
         if isinstance(user_lookup, int):
-            return user_lookup  # ty: ignore[invalid-explicit-return]
+            user_lookup = t.cast(UserID, user_lookup)
+            return user_lookup  
 
         return user_lookup.user_id
 

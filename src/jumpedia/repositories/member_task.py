@@ -2,8 +2,7 @@ import typing as t
 
 from sqlalchemy import delete, select
 
-from jumpedia.db.models import MemberModel, MemberTaskModel, TaskModel
-from jumpedia.domain.entities.member import MemberEntity
+from jumpedia.db.models import MemberModel, MemberTaskModel, TaskModel, UserModel
 from jumpedia.domain.entities.member_task import MemberTaskEntity
 from jumpedia.domain.entities.task import TaskEntity
 from jumpedia.domain.errors.internal import NotFoundById
@@ -12,10 +11,12 @@ from jumpedia.domain.typing.member import MemberID
 from jumpedia.domain.typing.member_task import MemberTaskID
 from jumpedia.domain.typing.task import TaskID
 from jumpedia.domain.value_objects.datetime import DateTimeWrapper
+from jumpedia.domain.value_objects.member import SameUserAndMember
 from jumpedia.repositories.base import BaseRepository
 from jumpedia.repositories.dtos.member_task import MemberTaskInsert
 from jumpedia.repositories.member import member_model_to_entity
 from jumpedia.repositories.task import task_model_to_entity
+from jumpedia.repositories.user import user_model_to_entity
 
 
 def member_task_model_to_entity(model: MemberTaskModel) -> MemberTaskEntity:
@@ -120,14 +121,15 @@ class MemberTaskRepository(BaseRepository):
             for member_task, task in self._session.execute(stmt).tuples()
         )
 
-    def get_given_by_member_by_list_id_and_member_id(
+    def get_given_by_member_data_by_list_id_and_member_id(
         self,
         list_id: ListID,
         member_id: MemberID,
-    ) -> frozendict[MemberTaskID, MemberEntity]:
+    ) -> frozendict[MemberTaskID, SameUserAndMember]:
         stmt = (
-            select(MemberTaskModel, MemberModel)
+            select(MemberTaskModel, MemberModel, UserModel)
             .join(MemberModel, MemberTaskModel.given_by == MemberModel.member_id)
+            .join(UserModel, UserModel.user_id == MemberModel.user_id)
             .where(
                 MemberTaskModel.member_id == member_id,
                 MemberTaskModel.list_id == list_id,
@@ -137,7 +139,9 @@ class MemberTaskRepository(BaseRepository):
         return frozendict(
             (
                 member_task.member_task_id,
-                member_model_to_entity(member),
+                SameUserAndMember(
+                    user_model_to_entity(user), member_model_to_entity(member)
+                ),
             )
-            for member_task, member in self._session.execute(stmt).tuples()
+            for member_task, member, user in self._session.execute(stmt).tuples()
         )

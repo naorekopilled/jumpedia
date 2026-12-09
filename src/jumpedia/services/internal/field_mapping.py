@@ -8,7 +8,6 @@ from jumpedia.domain.entities.list import ListEntity
 from jumpedia.domain.entities.member import MemberEntity
 from jumpedia.domain.entities.member_task import MemberTaskEntity
 from jumpedia.domain.entities.task import TaskEntity
-from jumpedia.domain.entities.user import UserEntity
 from jumpedia.domain.enums.attribute import AttributeKind, AttributeType
 from jumpedia.domain.enums.concept import Concept
 from jumpedia.domain.enums.edit_mode import FieldMappingEditMode
@@ -21,6 +20,7 @@ from jumpedia.domain.errors.business import (
 )
 from jumpedia.domain.errors.internal import KindedAttributeMissing
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
+from jumpedia.domain.sentinels.unknown import UNKNOWN
 from jumpedia.domain.typing.attribute import (
     AnyAttributeTypeT,
     AttributeID,
@@ -49,7 +49,7 @@ from jumpedia.domain.value_objects.filter import (
     OpType,
     OrFilter,
 )
-from jumpedia.domain.value_objects.member import OptionalUserMemberWrapper
+from jumpedia.domain.value_objects.member import SameUserAndMember
 from jumpedia.domain.value_objects.string import NormHash, RealStr
 from jumpedia.repositories.attribute import AttributeRepository
 from jumpedia.repositories.collection_entry import CollectionEntryRepository
@@ -65,10 +65,8 @@ from jumpedia.services.contexts.typing import (
     GenericServiceContextT,
     GenericUserLookupT,
 )
-from jumpedia.services.dtos.member import MemberData
 from jumpedia.services.dtos.member_task import MemberTaskInfo
 from jumpedia.services.dtos.task import TaskInfo
-from jumpedia.services.dtos.user import BasicUserData
 from jumpedia.services.internal.edit_mode import (
     AbstractFieldMappingEntityToStringT,
     EditModeService,
@@ -113,6 +111,12 @@ _OP_TO_COMP_ANY_FUNC: t.Final[
 )
 
 
+class SupportsLowerAndGreaterThanT(t.Protocol):
+    def __lt__(self, value: t.Self, /) -> bool: ...
+
+    def __gt__(self, value: t.Self, /) -> bool: ...
+
+
 @dataclass(frozen=True, slots=True, eq=False)
 class FieldMappingBuildService:
     """Validate and build field mappings."""
@@ -152,10 +156,10 @@ class FieldMappingBuildService:
             complete=complete,
         )
 
-    def _try_convert_syns_to_attr_ids(
+    def _try_convert_syns_to_attr_ids[T: AnyAttributeTypeT](
         self,
         field_mapping: RawFieldMappingT,
-        syn_to_attribute: t.Mapping[AttributeSynStr, AttributeEntity],
+        syn_to_attribute: t.Mapping[AttributeSynStr, AttributeEntity[T]],
     ) -> AbstractFieldMappingIDToStringsT:
         unchecked_field_mapping: AbstractFieldMappingIDToStringsT = {}
 
@@ -166,7 +170,7 @@ class FieldMappingBuildService:
                 raise NotFoundBySyn(Concept.ATTRIBUTE, attr_syn)
 
             if attr in unchecked_field_mapping:
-                raise AttributeMentionedMoreThanOnce(attr)
+                raise AttributeMentionedMoreThanOnce(attr)  # ty: ignore[invalid-argument-type]
 
             unchecked_field_mapping[attr.attribute_id] = tuple(value)
 
@@ -185,12 +189,11 @@ class FieldMappingBuildService:
         for attr in attributes:
             field = unchecked_field_mapping.get(attr.attribute_id, ())
 
-            if complete:
-                if (
-                    len(field) < attr.field_config.min_slot_count
-                    or len(field) > attr.field_config.max_slot_count
-                ):
-                    raise SlotCountConfigNotFulfilled(attr, tuple(field))
+            if complete and (
+                len(field) < attr.field_config.min_slot_count
+                or len(field) > attr.field_config.max_slot_count
+            ):
+                raise SlotCountConfigNotFulfilled(attr, tuple(field))  # ty: ignore[invalid-argument-type]
 
             field = tuple(
                 self._slot_type_service.single_to_slot_typed_str(
@@ -219,7 +222,7 @@ class FieldMappingBuildService:
 
                     if value is None:
                         raise CollectionEntryNotFoundViaSyn(
-                            attr,
+                            attr,  # ty: ignore[invalid-argument-type]
                             tuple((entry[0], tuple(entry[1])) for entry in collection),
                             slot,
                         )
@@ -233,7 +236,7 @@ class FieldMappingBuildService:
                 and len(field) > 1
                 and len(set(field)) != len(field)
             ):
-                raise NotUniqueSlots(attr, field)
+                raise NotUniqueSlots(attr, field)  # ty: ignore[invalid-argument-type]
 
             res[attr] = field
 
@@ -277,6 +280,13 @@ class FieldMappingBuildService:
             frozenset(syn_to_attribute.values()),
             attribute_id_to_collection,
         )
+
+
+def _possibly_unknown_given_by_to_str(given_by: SameUserAndMember | UNKNOWN) -> str:
+    if given_by is UNKNOWN:
+        return "<Unknown>"
+
+    return str(given_by.user.name)
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -329,7 +339,7 @@ class FieldMappingExtractionService:
     def get_user_kinded_field_mapping_single(
         self,
         member_task: MemberTaskEntity,
-        given_by: OptionalUserMemberWrapper,
+        given_by: SameUserAndMember | UNKNOWN,
         attributes: t.Iterable[AttributeEntity[AnyAttributeTypeT]],
     ) -> MutableFieldMappingIDToStringsT:
         static_field_mapping: MutableFieldMappingIDToStringsT = {}
@@ -343,7 +353,13 @@ class FieldMappingExtractionService:
 
                 case AttributeKind.GIVEN_BY:
                     static_field_mapping[attr.attribute_id] = (
-                        (FieldSlotStr(RealStr._create(str(given_by)))),
+                        (
+                            FieldSlotStr(
+                                RealStr._create(
+                                    _possibly_unknown_given_by_to_str(given_by)
+                                )
+                            )
+                        ),
                     )
 
                 case (
@@ -412,7 +428,7 @@ class FieldMappingExtractionService:
     def get_user_kinded_field_mapping_many(
         self,
         member_tasks: t.Sequence[MemberTaskEntity],
-        member_task_id_to_given_by: t.Mapping[MemberTaskID, OptionalUserMemberWrapper],
+        member_task_id_to_given_by: t.Mapping[MemberTaskID, SameUserAndMember],
         attributes: t.Iterable[AttributeEntity[AnyAttributeTypeT]],
     ) -> frozendict[TaskID, MutableFieldMappingIDToStringsT]:
         mapping: frozendict[TaskID, MutableFieldMappingIDToStringsT] = frozendict(
@@ -433,9 +449,9 @@ class FieldMappingExtractionService:
                             (
                                 FieldSlotStr(
                                     RealStr._create(
-                                        str(
+                                        _possibly_unknown_given_by_to_str(
                                             member_task_id_to_given_by.get(
-                                                member_task.member_task_id
+                                                member_task.member_task_id, UNKNOWN
                                             )
                                         )
                                     )
@@ -544,11 +560,11 @@ class FieldMappingTransformationService:
 
         return tuple(fm for fm in field_mappings if id(fm) in filtered)
 
-    def _recursively_solve_filter(
+    def _recursively_solve_filter[T: AnyAttributeTypeT](
         self,
         id_to_field_mappings: t.Mapping[int, AbstractFieldMappingIDToSlotTypeT],
         filter: FilterT,
-        syn_to_attribute: t.Mapping[AttributeSynStr, AttributeEntity],
+        syn_to_attribute: t.Mapping[AttributeSynStr, AttributeEntity[T]],
         attribute_id_to_collection_value_to_entry_index: t.Mapping[
             AttributeID, t.Mapping[SlotTypeT, int]
         ],
@@ -744,7 +760,7 @@ class FieldMappingTransformationService:
 
         # Sort by name by default
         if not clean_sorts:
-            name_attr: AttributeEntity
+            name_attr: AttributeEntity[T]
 
             for attr in syn_to_attribute.values():
                 if attr.kind is AttributeKind.NAME:
@@ -802,14 +818,14 @@ class FieldMappingTransformationService:
             )
 
         # --- Apply Sort --- #
-        def compare_sort_values(
+        def compare_sort_values[STT: SupportsLowerAndGreaterThanT](
             a: tuple[
                 AbstractFieldMappingIDToSlotTypeT,
-                tuple[tuple[SlotTypeT, ...], ...],
+                tuple[tuple[STT, ...], ...],
             ],
             b: tuple[
                 AbstractFieldMappingIDToSlotTypeT,
-                tuple[tuple[SlotTypeT, ...], ...],
+                tuple[tuple[STT, ...], ...],
             ],
         ) -> int:
             values_a = a[1]
@@ -865,7 +881,7 @@ class FieldMappingTransformationService:
                     raise NotFoundBySyn(Concept.ATTRIBUTE, syn)
 
                 if attr.attribute_id in seen:
-                    raise AttributeMentionedMoreThanOnce(attr)
+                    raise AttributeMentionedMoreThanOnce(attr)  # ty: ignore[invalid-argument-type]
 
                 seen.add(attr.attribute_id)
                 tmp_yield.append(attr)
@@ -999,7 +1015,7 @@ class FieldMappingService[
         if target_member_and_member_task is not None:
             _, member_task = target_member_and_member_task
 
-            optional_given_by: tuple[UserEntity, MemberEntity] | None = None
+            optional_given_by: SameUserAndMember | None = None
 
             if member_task.given_by is not None:
                 given_by_member = self._member_repository.get_by_member_id_or_raise(
@@ -1013,7 +1029,7 @@ class FieldMappingService[
 
             user_kinded_field_mapping = self._field_mapping_extraction_service.get_user_kinded_field_mapping_single(
                 member_task,
-                OptionalUserMemberWrapper(optional_given_by),
+                SameUserAndMember(optional_given_by),
                 attrs,
             )
 
@@ -1149,13 +1165,7 @@ class FieldMappingService[
             ATTRIBUTE_KINDS = AttributeKind.ALL
 
         if target_user is not None:
-            if target_user is CTX_DEFAULT:
-                user = self._ctx.user(CTX_DEFAULT)
-                target_user = BasicUserData(user.user_id, user.name)
-
-            target_member = self._member_existence_service.get_or_create(
-                MemberData(target_user, community.community_id)
-            )
+            target_member = self._ctx.member(target_user, community)
 
         del target_user
 
@@ -1300,9 +1310,11 @@ class FieldMappingService[
         tasks = tuple(member_tasks_to_tasks.values())
 
         logger.info("Fetching user kinded field mappings...")
-        task_id_to_user_kinded_field_mapping = self._field_mapping_extraction_service.get_user_kinded_field_mapping_many(
+        task_id_to_user_kinded_field_mapping: frozendict[
+            TaskID, MutableFieldMappingIDToStringsT
+        ] = self._field_mapping_extraction_service.get_user_kinded_field_mapping_many(
             member_tasks,
-            self._member_task_repository.get_given_by_member_by_list_id_and_member_id(
+            self._member_task_repository.get_given_by_member_data_by_list_id_and_member_id(
                 lst.list_id, target_member.member_id
             ),
             attrs_sorted,

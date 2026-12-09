@@ -16,7 +16,7 @@ from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.domain.typing.community import CommunityID
 from jumpedia.domain.typing.member import MemberID
 from jumpedia.domain.typing.server import ServerID
-from jumpedia.domain.typing.user import UserID
+from jumpedia.domain.typing.user import UserCreationDataT, UserID
 from jumpedia.domain.value_objects.community import CommunityNameStr
 from jumpedia.domain.value_objects.list import ListNameStr
 from jumpedia.repositories.community import CommunityRepository
@@ -28,9 +28,6 @@ from jumpedia.repositories.user import UserRepository
 from jumpedia.services.contexts.containers import (
     UserCommunityMember,
     UserCommunityMemberList,
-)
-from jumpedia.services.contexts.typing import (
-    UserCreationDataT,
 )
 
 type DiscordUserLookupT = UserCreationDataT | CTX_DEFAULT

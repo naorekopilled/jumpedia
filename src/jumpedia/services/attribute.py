@@ -28,7 +28,7 @@ from jumpedia.domain.errors.business import (
 )
 from jumpedia.domain.errors.internal import InitialSlotCountMustBeZero
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
-from jumpedia.domain.typing.attribute import TaskAttributeTypeT, UserAttributeTypeT
+from jumpedia.domain.typing.attribute import AnyAttributeTypeT, UserAttributeTypeT
 from jumpedia.domain.typing.collection_entry import AbstractCollectionT
 from jumpedia.domain.value_objects.attribute import (
     AttributeFieldConfig,
@@ -37,7 +37,6 @@ from jumpedia.domain.value_objects.attribute import (
 from jumpedia.domain.value_objects.community import CommunityLimits
 from jumpedia.domain.value_objects.field_slot import FieldSlotStr
 from jumpedia.domain.value_objects.index import Index
-from jumpedia.domain.value_objects.list import ListNameStr
 from jumpedia.domain.value_objects.position import Position
 from jumpedia.repositories.dtos.attribute import AttributeAliasInsert, AttributeInsert
 from jumpedia.repositories.dtos.field_slot import FieldSlotInsert
@@ -54,12 +53,12 @@ lazy from jumpedia.services.contexts.typing import (
     GenericCommunityNameT,
     GenericListNameT,
     GenericServiceContextT,
+    NoDefaultGenericListNameT,
 )
 lazy from jumpedia.services.internal.collection import CollectionBuildService
 lazy from jumpedia.services.internal.edit_mode import EditModeService
 lazy from jumpedia.services.internal.permission import PermissionService
 lazy from jumpedia.services.internal.strs import StrsService
-lazy from jumpedia.services.member import MemberAccessService
 
 logger = logging.getLogger(__name__)
 
@@ -87,11 +86,11 @@ class AttributeService[
     _permission_service: PermissionService
     _strs_service: StrsService
 
-    def create[T: TaskAttributeTypeT | UserAttributeTypeT](
+    def create[T: AnyAttributeTypeT](
         self,
-        name: AttributeSynStr,
         community_name: GenericCommunityNameT[CtxCommunityNameT],
-        list_name: ListNameStr,
+        list_name: NoDefaultGenericListNameT[CtxListNameT],
+        name: AttributeSynStr,
         type: T,
         field_config: AttributeFieldConfig,
         aliases: tuple[AttributeSynStr, ...],
@@ -108,11 +107,11 @@ class AttributeService[
         attr_count = self._attribute_repository.count_by_list(lst.list_id)
         logger.debug(f"{attr_count=}")
 
-        self._validate_basic_community_limits(name, aliases, community, attr_count)
+        self._validate_basic_community_limits(community, name, aliases, attr_count)
 
-        self._validate_syn_uniqueness(name, aliases, lst)
+        self._validate_syn_uniqueness(lst, name, aliases)
 
-        self._validate_field_config(field_config, community, True)
+        self._validate_field_config(community, field_config, True)
 
         good_collection = self._collection_build_service.build(
             collection, community, field_config.slot_type
@@ -153,10 +152,10 @@ class AttributeService[
 
     def edit_name(
         self,
+        community_name: GenericCommunityNameT[CtxCommunityNameT],
+        list_name: NoDefaultGenericListNameT[CtxListNameT],
         current_name: AttributeSynStr,
         new_name: AttributeSynStr,
-        community_name: GenericCommunityNameT[CtxCommunityNameT],
-        list_name: ListNameStr,
     ) -> AttributeSynStr:
         actor_user, _, actor_member, lst = self._ctx.user_community_member_list(
             CTX_DEFAULT, community_name, list_name
@@ -194,10 +193,10 @@ class AttributeService[
 
     def edit_aliases(
         self,
+        community_name: GenericCommunityNameT[CtxCommunityNameT],
+        list_name: NoDefaultGenericListNameT[CtxListNameT],
         name: AttributeSynStr,
         new_aliases: tuple[AttributeSynStr, ...],
-        community_name: GenericCommunityNameT[CtxCommunityNameT],
-        list_name: ListNameStr,
         edit_mode: AliasEditMode,
     ) -> AttributeEntity:
         actor_user, community, actor_member, lst = self._ctx.user_community_member_list(
@@ -262,9 +261,9 @@ class AttributeService[
 
     def edit_min_and_max_slot_count(
         self,
-        name: AttributeSynStr,
         community_name: GenericCommunityNameT[CtxCommunityNameT],
-        list_name: ListNameStr,
+        list_name: NoDefaultGenericListNameT[CtxListNameT],
+        name: AttributeSynStr,
         min_slot_count: int,
         max_slot_count: int,
     ) -> AttributeEntity:
@@ -294,7 +293,7 @@ class AttributeService[
 
         del min_slot_count, max_slot_count
 
-        self._validate_field_config(field_config, community, False)
+        self._validate_field_config(community, field_config, False)
 
         logger.info(attr.type)
 
@@ -360,9 +359,9 @@ class AttributeService[
 
     def edit_position_order(
         self,
-        attribute_names: tuple[AttributeSynStr, ...],
         community_name: GenericCommunityNameT[CtxCommunityNameT],
-        list_name: ListNameStr,
+        list_name: NoDefaultGenericListNameT[CtxListNameT],
+        ordered_names: tuple[AttributeSynStr, ...],
     ) -> ListEntity:
         actor_user, _, actor_member, lst = self._ctx.user_community_member_list(
             CTX_DEFAULT, community_name, list_name
@@ -381,7 +380,7 @@ class AttributeService[
         new_order: list[AttributeEntity] = []
         seen: set[AttributeEntity] = set()
 
-        for name in attribute_names:
+        for name in ordered_names:
             attr = name_to_attr[name]
 
             if attr in seen:
@@ -404,9 +403,9 @@ class AttributeService[
 
     def edit_collection(
         self,
-        name: AttributeSynStr,
         community_name: GenericCommunityNameT[CtxCommunityNameT],
-        list_name: ListNameStr,
+        list_name: NoDefaultGenericListNameT[CtxListNameT],
+        name: AttributeSynStr,
         new_collection: AbstractCollectionT,
         edit_mode: CollectionEditMode,
     ) -> AttributeEntity:
@@ -503,11 +502,11 @@ class AttributeService[
 
     def _validate_field_config(
         self,
-        field_config: AttributeFieldConfig,
         community: CommunityEntity,
-        creating_attribute: bool,
+        field_config: AttributeFieldConfig,
+        attribute_creation: bool,
     ) -> None:
-        if creating_attribute and field_config.min_slot_count != 0:
+        if attribute_creation and field_config.min_slot_count != 0:
             raise InitialSlotCountMustBeZero()
 
         # Check slot count max does not exceed community limit here, because in Slot itself we don't know the community's limit
@@ -522,9 +521,9 @@ class AttributeService[
 
     def _validate_basic_community_limits(
         self,
+        community: CommunityEntity,
         name: AttributeSynStr,
         all_aliases_of_attr: tuple[AttributeSynStr, ...],
-        community: CommunityEntity,
         list_attr_count: int,
     ) -> None:
         if list_attr_count >= community.limits.list_attribute_count_max:
@@ -539,9 +538,9 @@ class AttributeService[
 
     def _validate_syn_uniqueness(
         self,
+        lst: ListEntity,
         name: AttributeSynStr,
         all_aliases_of_attr: tuple[AttributeSynStr, ...],
-        lst: ListEntity,
     ):
         syns: tuple[AttributeSynStr, ...] = (name, *all_aliases_of_attr)
 
@@ -578,9 +577,9 @@ class AttributePrepareService[
 
     def delete(
         self,
-        name: AttributeSynStr,
         community_name: GenericCommunityNameT[CtxCommunityNameT],
-        list_name: ListNameStr,
+        list_name: NoDefaultGenericListNameT[CtxListNameT],
+        name: AttributeSynStr,
     ) -> tuple[PreparedDeleteAttribute, ListEntity, AttributeEntity]:
         actor_user, _, actor_member, lst = self._ctx.user_community_member_list(
             CTX_DEFAULT, community_name, list_name
@@ -618,13 +617,12 @@ class AttributeQueryService[
     _collection_entry_repository: CollectionEntryRepository
 
     _attribute_access_service: AttributeAccessService
-    _member_access_service: MemberAccessService
 
     def get_info(
         self,
-        syn: AttributeSynStr,
         community_name: GenericCommunityNameT[CtxCommunityNameT],
         list_name: GenericListNameT[CtxListNameT],
+        syn: AttributeSynStr,
     ) -> AttributeInfo:
         _, _, _, lst = self._ctx.user_community_member_list(
             CTX_DEFAULT, community_name, list_name

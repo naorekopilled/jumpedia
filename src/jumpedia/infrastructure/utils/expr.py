@@ -19,7 +19,9 @@ from string.templatelib import Interpolation, Template
 
 
 def validate_template_for_expr(
-    template: Template[t.Any], *, lazy: bool
+    template: Template[t.Any],
+    *,
+    lazy: bool,  # ty: ignore[invalid-type-form]
 ) -> Interpolation[t.Any]:
     """Validate if a template has the right structure for expr functions.
 
@@ -99,7 +101,7 @@ def zero_arg_interpolation_lambda_expr_to_return_value_expr(s: str) -> str:
     )
 
 
-def expr(t: Template[t.Any]) -> str:
+def expr(t: Template[t.Any]) -> str:  # ty: ignore[invalid-type-form]
     """Turn an expression into source string.
 
     This also has the side effect, that the expression gets evaluated. Use
@@ -118,7 +120,7 @@ def expr(t: Template[t.Any]) -> str:
     return validate_template_for_expr(t, lazy=False).expression
 
 
-def expr_eval[T](t: Template[T]) -> tuple[str, T]:  # type: ignore
+def expr_eval[T](t: Template[T]) -> tuple[str, T]:  # ty: ignore[invalid-type-form]
     """Turn an expression into its source string and evaluated value.
 
     This expression is only evaluated once.
@@ -138,7 +140,7 @@ def expr_eval[T](t: Template[T]) -> tuple[str, T]:  # type: ignore
     return interp.expression, interp.value
 
 
-def expr_lazy(t: Template[t.Callable[[], t.Any]]) -> str:
+def expr_lazy(t: Template[t.Callable[[], t.Any]]) -> str:  # ty: ignore[invalid-type-form]
     """Turn an expression into its source string without evaluating it.
 
     Unlike :func:`expr`, this function expects the template's interpolation value to be

@@ -21,6 +21,7 @@ from jumpedia.services.contexts.typing import (
     GenericCommunityNameT,
     GenericListNameT,
     GenericServiceContextT,
+    NoDefaultGenericListNameT,
 )
 lazy from jumpedia.repositories.attribute import AttributeRepository
 lazy from jumpedia.repositories.list import ListRepository
@@ -44,7 +45,6 @@ class ListService[
     _attribute_repository: AttributeRepository
     _list_repository: ListRepository
 
-    _list_access_service: ListAccessService
     _permission_service: PermissionService
 
     def create(
@@ -52,12 +52,12 @@ class ListService[
         community_name: GenericCommunityNameT[CtxCommunityNameT],
         name: ListNameStr,
     ) -> ListEntity:
-        user, community, member = self._ctx.user_community_member(
+        actor_user, community, actor_member = self._ctx.user_community_member(
             CTX_DEFAULT, community_name
         )
 
         self._permission_service.ensure_community_rank(
-            user, member, CommunityRank.ADMINISTRATOR
+            actor_user, actor_member, CommunityRank.ADMINISTRATOR
         )
 
         list_count = self._list_repository.count_by_community(community.community_id)
@@ -67,10 +67,14 @@ class ListService[
                 Concept.LIST, community.limits.community_list_count_max
             )
 
-        if existing := self._list_repository.get_by_community_id_and_name(
+        existing = self._list_repository.get_by_community_id_and_name(
             community.community_id, name
-        ):
+        )
+
+        if existing is not None:
             raise SynAlreadyTaken(existing, name, False, False)
+
+        del existing
 
         lst = self._list_repository.create(ListInsert(community.community_id, name))
 
@@ -95,7 +99,7 @@ class ListService[
     def edit_name(
         self,
         community_name: GenericCommunityNameT[CtxCommunityNameT],
-        current_name: ListNameStr,
+        current_name: NoDefaultGenericListNameT[CtxListNameT],
         new_name: ListNameStr,
     ) -> ListNameStr:
         actor_user, community, actor_member, lst = self._ctx.user_community_member_list(
@@ -106,10 +110,12 @@ class ListService[
             actor_user, actor_member, CommunityRank.ADMINISTRATOR
         )
 
-        name_taken_lst = self._ctx.list(community, actor_member, new_name)
+        existing = self._ctx.list(community, actor_member, new_name, optional=True)
 
-        if name_taken_lst is not None:
-            raise SynAlreadyTaken(name_taken_lst, lst.name, False, False)
+        if existing is not None:
+            raise SynAlreadyTaken(existing, lst.name, False, False)
+
+        del existing
 
         self._list_repository.update(ListEntity(lst.key, lst.community_id, new_name))
 
@@ -132,7 +138,7 @@ class ListPrepareService[
     def delete(
         self,
         community_name: GenericCommunityNameT[CtxCommunityNameT],
-        name: ListNameStr,
+        name: NoDefaultGenericListNameT[CtxListNameT],
     ) -> tuple[PreparedDeleteList, CommunityEntity, ListEntity]:
         actor_user, community, actor_member, lst = self._ctx.user_community_member_list(
             CTX_DEFAULT, community_name, name
@@ -164,7 +170,7 @@ class ListQueryService[
     def get_info(
         self,
         community_name: GenericCommunityNameT[CtxCommunityNameT],
-        name: ListNameStr,
+        name: GenericListNameT[CtxListNameT],
     ) -> ListInfo:
         _, community, _, lst = self._ctx.user_community_member_list(
             CTX_DEFAULT, community_name, name
@@ -219,9 +225,6 @@ class ListAccessService[
     CtxCommunityNameT,
     CtxListNameT,
 ]:
-    # The TypeVar allows to easily differenciate statically if we allow for a default
-    # list or if it must always be explicitly stated.
-
     _ctx: GenericServiceContextT[
         CtxUserLookupT,
         CtxCommunityNameT,
@@ -255,10 +258,10 @@ class ListAccessService[
 
         return res
 
-    def get_named_or_raise(
+    def get_named_or_raise[T: NoDefaultGenericListNameT[CtxListNameT]](
         self,
-        lists: t.Mapping[GenericListNameT[CtxListNameT], ListEntity],
-        list_name: GenericListNameT[CtxListNameT],
+        lists: t.Mapping[T, ListEntity],
+        list_name: T,
     ) -> ListEntity:
         lst = lists.get(list_name)
 

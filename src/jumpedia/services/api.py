@@ -1,3 +1,4 @@
+import typing as t
 from dataclasses import dataclass
 
 from jumpedia.domain.entities.user import UserEntity
@@ -16,7 +17,7 @@ lazy from jumpedia.services.internal.permission import PermissionService
 
 @dataclass(frozen=True, slots=True, eq=False)
 class ApiService:
-    _ctx: GenericServiceContextT
+    _ctx: GenericServiceContextT[t.Never, t.Never, t.Never]
 
     _api_key_repository: ApiKeyRepository
 
