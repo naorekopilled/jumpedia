@@ -8,6 +8,7 @@ from jumpedia.domain.sentinels.unknown import UNKNOWN
 from jumpedia.domain.typing.community import CommunityID
 from jumpedia.domain.typing.list import ListID
 from jumpedia.domain.typing.user import UserID
+from jumpedia.domain.value_objects.member import SameUserAndMember
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,8 +34,8 @@ class MemberInfo:
 
 @dataclass(frozen=True, slots=True)
 class CommunityRankEdited:
-    before: MemberEntity
-    after: MemberEntity
+    before: SameUserAndMember
+    after: SameUserAndMember
 
 
 @dataclass(frozen=True, slots=True)

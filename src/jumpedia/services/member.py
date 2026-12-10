@@ -3,14 +3,16 @@ from dataclasses import dataclass
 from jumpedia.domain.entities.community import CommunityEntity
 from jumpedia.domain.entities.list import ListEntity
 from jumpedia.domain.entities.member import MemberEntity
+from jumpedia.domain.entities.user import UserEntity
 from jumpedia.domain.enums.rank import CommunityRank, ServerRank
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.domain.sentinels.unknown import UNKNOWN
+from jumpedia.domain.value_objects.member import SameUserAndMember
 from jumpedia.repositories.dtos.member import MemberInsert
 from jumpedia.repositories.list import ListRepository
 from jumpedia.services.contexts.typing import (
-    GenericCommunityNameT,
-    GenericListNameT,
+    GenericCommunityLookupT,
+    GenericListLookupT,
     GenericServiceContextT,
     GenericUserLookupT,
     NoDefaultGenericUserLookupT,
@@ -46,14 +48,16 @@ class MemberService[
     def edit_community_rank(
         self,
         user_lookup: NoDefaultGenericUserLookupT[CtxUserLookupT],
-        community_name: GenericCommunityNameT[CtxCommunityNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
         community_rank: CommunityRank,
     ) -> CommunityRankEdited:
-        actor_user, community, actor_member = self._ctx.user_community_member(
-            CTX_DEFAULT, community_name
+        actor_user, _, actor_member = self._ctx.user_community_member(
+            CTX_DEFAULT, community_lookup
         )
 
-        target_member = self._ctx.member(user_lookup, community)
+        target_user, _, target_member = self._ctx.user_community_member(
+            user_lookup, community_lookup
+        )
 
         self._permission_service.ensure_actor_member_can_set_community_rank_for_target_member(
             actor_user=actor_user,
@@ -66,26 +70,29 @@ class MemberService[
             target_member.member_id, community_rank
         )
 
-        return CommunityRankEdited(target_member, updated_member)
+        return CommunityRankEdited(
+            SameUserAndMember(target_user, target_member),
+            SameUserAndMember(target_user, updated_member),
+        )
 
     def edit_selected_list(
         self,
         user_lookup: GenericUserLookupT[CtxUserLookupT],
-        community_name: GenericCommunityNameT[CtxCommunityNameT],
-        list_name: GenericListNameT[CtxListNameT] | None,
+        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
+        list_lookup: GenericListLookupT[CtxListNameT] | None,
     ) -> SelectedListEdited:
         lst: ListEntity | None
 
-        if list_name is None:
+        if list_lookup is None:
             lst = None
-            community = self._ctx.community(community_name)
+            community = self._ctx.community(community_lookup)
         else:
             _, community, _, lst = self._ctx.user_community_member_list(
-                user_lookup, community_name, list_name
+                user_lookup, community_lookup, list_lookup
             )
 
-        target_member = self._member_access_service.get_target_member_if_actor_member_is_permitted_to_act_for_others(
-            community, user_lookup
+        target_member = self._member_access_service.get_target_user_member_if_actor_member_is_permitted_to_act_for_others(
+            user_lookup, community
         )
 
         updated_member = self._member_repository.update_selected_list(
@@ -113,7 +120,7 @@ class MemberQueryService[
     def get_user_and_member_info(
         self,
         user_lookup: GenericUserLookupT[CtxUserLookupT],
-        community_name: GenericCommunityNameT[CtxCommunityNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
     ) -> UserAndMemberInfo:
         user = self._ctx.user(user_lookup)
 
@@ -125,7 +132,7 @@ class MemberQueryService[
             else self._ctx.server_rank()
         )
 
-        community = self._ctx.community(community_name, optional=True)
+        community = self._ctx.community(community_lookup, optional=True)
 
         member_info: MemberInfo | None = None
 
@@ -159,33 +166,25 @@ class MemberAccessService[
         CtxListNameT,
     ]
 
-    _member_existence_service: MemberExistenceService
     _permission_service: PermissionService
 
-    def get_target_member_if_actor_member_is_permitted_to_act_for_others(
+    def get_target_user_member_if_actor_member_is_permitted_to_act_for_others(
         self,
+        target_user: UserEntity,
         community: CommunityEntity,
-        target_user: GenericUserLookupT[CtxUserLookupT],
-    ) -> MemberEntity:
-        target_user = self._ctx.user(target_user)
+    ) -> SameUserAndMember:
+        actor_user = self._ctx.user(CTX_DEFAULT)
+        target_member = self._ctx.member(target_user, community)
 
         # Target user is actor
-        if target_user == self._ctx.user(CTX_DEFAULT):
-            return self._ctx.member(target_user, community)
-
-        # Create users eagerly
-        actor_user = self._ctx.user(CTX_DEFAULT)
+        if target_user == actor_user:
+            return SameUserAndMember(target_user, target_member)
 
         self._permission_service.ensure_actor_can_act_for_other_members(
-            actor_user, self._ctx.member(CTX_DEFAULT, community)
+            SameUserAndMember(actor_user, self._ctx.member(actor_user, community))
         )
 
-        return self._member_existence_service.get_or_create(
-            MemberCreationData(
-                target_user.user_id,
-                community.community_id,
-            )
-        )
+        return SameUserAndMember(target_user, target_member)
 
 
 @dataclass(frozen=True, slots=True, eq=False)

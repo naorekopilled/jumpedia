@@ -1,3 +1,5 @@
+from jumpedia.services.dtos.member import CommunityRankEdited
+from jumpedia.domain.sentinels.default import CTX_DEFAULT
 import enum
 
 import discord
@@ -68,14 +70,14 @@ class UserDiscordInterface(
         del rank
 
         edited = ctx.services.member.edit_community_rank(
-            user_data.user_data(user), new_rank
+            user_data.user_data(user), CTX_DEFAULT, new_rank
         )
 
         await messages.success(
             ctx.interaction,
             t"{F.format(Concept.COMMUNITY_RANK)} Edited",
             t"The {F.full_mention(edited.before)} has been "
-            + (t"demoted" if edited.before.community_rank > new_rank else t"promoted")
+            + (t"demoted" if edited.before.member.community_rank > new_rank else t"promoted")
             + t" to the {F.full_mention(new_rank)} successfully!",
         )
 

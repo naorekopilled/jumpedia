@@ -7,12 +7,13 @@ from jumpedia.domain.entities.member import MemberEntity
 from jumpedia.domain.entities.user import UserEntity
 from jumpedia.domain.enums.concept import Concept
 from jumpedia.domain.errors.business import (
-    NotFoundByIdExpected,
     NotFoundByName,
+    UserNotFoundById,
 )
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.domain.typing.community import CommunityID
-from jumpedia.domain.typing.user import UserCreationDataT, UserID
+from jumpedia.domain.typing.member import ActorMemberEntity
+from jumpedia.domain.typing.user import ActorUserEntity, UserCreationDataT, UserID
 from jumpedia.domain.value_objects.community import CommunityNameStr
 from jumpedia.domain.value_objects.list import ListNameStr
 from jumpedia.repositories.community import CommunityRepository
@@ -25,8 +26,8 @@ from jumpedia.services.contexts.containers import (
 )
 
 type ApiUserLookupT = UserCreationDataT | CTX_DEFAULT | UserID
-type ApiCommunityNameT = CommunityNameStr
-type ApiListNameT = ListNameStr
+type ApiCommunityLookupT = CommunityNameStr
+type ApiListLookupT = ListNameStr
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,11 +72,27 @@ class ApiServiceContext:
 
         if isinstance(user_lookup, int):
             user_lookup = t.cast(UserID, user_lookup)
-            return user_lookup  
+            return user_lookup
 
         return user_lookup.user_id
 
     # -- primitives ---------------------------------------------------------
+
+    @t.overload
+    def user(
+        self,
+        user_lookup: CTX_DEFAULT,
+        *,
+        optional: t.Literal[True],
+    ) -> ActorUserEntity | None: ...
+
+    @t.overload
+    def user(
+        self,
+        user_lookup: CTX_DEFAULT,
+        *,
+        optional: t.Literal[False] = False,
+    ) -> ActorUserEntity: ...
 
     @t.overload
     def user(
@@ -107,14 +124,14 @@ class ApiServiceContext:
         entity = self._cache.users[key]
 
         if entity is None and not optional:
-            raise NotFoundByIdExpected(UserEntity, key)
+            raise UserNotFoundById(key)
 
         return entity
 
     @t.overload
     def community(
         self,
-        community_name: ApiCommunityNameT,
+        community_lookup: ApiCommunityLookupT,
         *,
         optional: t.Literal[True],
     ) -> CommunityEntity | None: ...
@@ -122,33 +139,51 @@ class ApiServiceContext:
     @t.overload
     def community(
         self,
-        community_name: ApiCommunityNameT,
+        community_lookup: ApiCommunityLookupT,
         *,
         optional: t.Literal[False] = False,
     ) -> CommunityEntity: ...
 
     def community(
         self,
-        community_name: ApiCommunityNameT,
+        community_lookup: ApiCommunityLookupT,
         *,
         optional: bool = False,
     ) -> CommunityEntity | None:
-        if community_name not in self._cache.communities:
-            self._cache.communities[community_name] = (
-                self._community_repository.get_by_name(community_name)
+        if community_lookup not in self._cache.communities:
+            self._cache.communities[community_lookup] = (
+                self._community_repository.get_by_name(community_lookup)
             )
 
-        entity = self._cache.communities[community_name]
+        entity = self._cache.communities[community_lookup]
 
         if entity is None and not optional:
-            raise NotFoundByName(Concept.COMMUNITY, community_name)
+            raise NotFoundByName(Concept.COMMUNITY, community_lookup)
 
         return entity
 
     @t.overload
     def member(
         self,
-        user_lookup: ApiUserLookupT,
+        user: ActorUserEntity,
+        community: CommunityEntity,
+        *,
+        optional: t.Literal[True],
+    ) -> ActorMemberEntity | None: ...
+
+    @t.overload
+    def member(
+        self,
+        user: ActorUserEntity,
+        community: CommunityEntity,
+        *,
+        optional: t.Literal[False] = False,
+    ) -> ActorMemberEntity: ...
+
+    @t.overload
+    def member(
+        self,
+        user: UserEntity,
         community: CommunityEntity,
         *,
         optional: t.Literal[True],
@@ -157,7 +192,7 @@ class ApiServiceContext:
     @t.overload
     def member(
         self,
-        user_lookup: ApiUserLookupT,
+        user: UserEntity,
         community: CommunityEntity,
         *,
         optional: t.Literal[False] = False,
@@ -165,12 +200,12 @@ class ApiServiceContext:
 
     def member(
         self,
-        user_lookup: ApiUserLookupT,
+        user: UserEntity,
         community: CommunityEntity,
         *,
         optional: bool = False,
     ) -> MemberEntity | None:
-        user_id = self._resolve_user_id(user_lookup)
+        user_id = self._resolve_user_id(user)
         key = (user_id, community.community_id)
 
         if key not in self._cache.members:
@@ -184,7 +219,7 @@ class ApiServiceContext:
         entity = self._cache.members[key]
 
         if entity is None and not optional:
-            raise NotFoundByIdExpected(MemberEntity, user_id)
+            raise UserNotFoundById(user_id)
 
         return entity
 
@@ -193,7 +228,7 @@ class ApiServiceContext:
         self,
         community: CommunityEntity,
         member: MemberEntity,  # Not needed but here so API is consistent
-        list_name: ApiListNameT,
+        list_lookup: ApiListLookupT,
         *,
         optional: t.Literal[True],
     ) -> ListEntity | None: ...
@@ -203,7 +238,7 @@ class ApiServiceContext:
         self,
         community: CommunityEntity,
         member: MemberEntity,  # Not needed but here so API is consistent
-        list_name: ApiListNameT,
+        list_lookup: ApiListLookupT,
         *,
         optional: t.Literal[False] = False,
     ) -> ListEntity: ...
@@ -212,47 +247,77 @@ class ApiServiceContext:
         self,
         community: CommunityEntity,
         member: MemberEntity,  # Not needed but here so API is consistent
-        list_name: ApiListNameT,
+        list_lookup: ApiListLookupT,
         *,
         optional: bool = False,
     ) -> ListEntity | None:
         del member
 
-        key = (community.community_id, list_name)
+        key = (community.community_id, list_lookup)
 
         if key not in self._cache.lists:
             self._cache.lists[key] = self._list_repository.get_by_community_id_and_name(
                 community.community_id,
-                list_name,
+                list_lookup,
             )
 
         entity = self._cache.lists[key]
 
         if entity is None and not optional:
-            raise NotFoundByName(Concept.LIST, list_name)
+            raise NotFoundByName(Concept.LIST, list_lookup)
 
         return entity
 
     # -- conveniences (never optional, everything raises) -------------------
 
+    @t.overload
+    def user_community_member(
+        self,
+        user_lookup: CTX_DEFAULT,
+        community_lookup: ApiCommunityLookupT,
+    ) -> UserCommunityMember[ActorUserEntity, ActorMemberEntity]: ...
+
+    @t.overload
     def user_community_member(
         self,
         user_lookup: ApiUserLookupT,
-        community_name: ApiCommunityNameT,
-    ) -> UserCommunityMember:
+        community_lookup: ApiCommunityLookupT,
+    ) -> UserCommunityMember[UserEntity, MemberEntity]: ...
+
+    def user_community_member(
+        self,
+        user_lookup: ApiUserLookupT,
+        community_lookup: ApiCommunityLookupT,
+    ) -> UserCommunityMember[UserEntity, MemberEntity]:
         user = self.user(user_lookup)
-        community = self.community(community_name)
-        member = self.member(user_lookup, community)
+        community = self.community(community_lookup)
+        member = self.member(user, community)
         return UserCommunityMember(user, community, member)
+
+    @t.overload
+    def user_community_member_list(
+        self,
+        user_lookup: CTX_DEFAULT,
+        community_lookup: ApiCommunityLookupT,
+        list_lookup: ApiListLookupT,
+    ) -> UserCommunityMemberList[ActorUserEntity, ActorMemberEntity]: ...
+
+    @t.overload
+    def user_community_member_list(
+        self,
+        user_lookup: ApiUserLookupT,
+        community_lookup: ApiCommunityLookupT,
+        list_lookup: ApiListLookupT,
+    ) -> UserCommunityMemberList[UserEntity, MemberEntity]: ...
 
     def user_community_member_list(
         self,
         user_lookup: ApiUserLookupT,
-        community_name: ApiCommunityNameT,
-        list_name: ApiListNameT,
-    ) -> UserCommunityMemberList:
+        community_lookup: ApiCommunityLookupT,
+        list_lookup: ApiListLookupT,
+    ) -> UserCommunityMemberList[UserEntity, MemberEntity]:
         user, community, member = self.user_community_member(
-            user_lookup, community_name
+            user_lookup, community_lookup
         )
-        entity = self.list(community, member, list_name)
+        entity = self.list(community, member, list_lookup)
         return UserCommunityMemberList(user, community, member, entity)

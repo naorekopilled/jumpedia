@@ -1,10 +1,11 @@
+import typing as t
 from dataclasses import dataclass
 
 from jumpedia.domain.entities.user import UserEntity
 from jumpedia.domain.enums.rank import MetaRank
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.repositories.dtos.user import UserInsert
-from jumpedia.services.contexts.typing import UserServiceContextT
+from jumpedia.services.contexts.typing import GenericServiceContextT
 from jumpedia.services.dtos.user import BasicUserData, MetaRankEdited, UserData
 lazy from jumpedia.repositories.user import UserRepository
 lazy from jumpedia.services.internal.permission import PermissionService
@@ -12,7 +13,7 @@ lazy from jumpedia.services.internal.permission import PermissionService
 
 @dataclass(frozen=True, slots=True, eq=False)
 class UserService:
-    _ctx: UserServiceContextT
+    _ctx: GenericServiceContextT[t.Never, t.Never, t.Never]
 
     _user_repository: UserRepository
 

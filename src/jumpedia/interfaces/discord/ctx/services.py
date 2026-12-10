@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 
-from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.services.api import ApiService
 from jumpedia.services.attribute import (
     AttributePrepareService,
@@ -11,6 +10,11 @@ from jumpedia.services.community import (
     CommunityPrepareService,
     CommunityQueryService,
     CommunityService,
+)
+from jumpedia.services.contexts.discord import (
+    DiscordCommunityLookupT,
+    DiscordListLookupT,
+    DiscordUserLookupT,
 )
 from jumpedia.services.list import ListPrepareService, ListQueryService, ListService
 from jumpedia.services.member import MemberQueryService, MemberService
@@ -29,22 +33,54 @@ class DiscordInterfaceServices:
     """All services needed directly by any Discord interface."""
 
     api: ApiService
-    attribute: AttributeService[CTX_DEFAULT]
-    attribute_prepare: AttributePrepareService
-    attribute_query: AttributeQueryService[CTX_DEFAULT]
-    community: CommunityService
-    community_prepare: CommunityPrepareService
-    community_query: CommunityQueryService
-    list: ListService
-    list_prepare: ListPrepareService
-    list_query: ListQueryService
-    member: MemberService
-    member_query: MemberQueryService
-    member_task: MemberTaskService[CTX_DEFAULT, CTX_DEFAULT]
-    member_task_prepare: MemberTaskPrepareService[CTX_DEFAULT]
-    member_task_query: MemberTaskQueryService[CTX_DEFAULT]
-    server: ServerService
-    task: TaskService[CTX_DEFAULT]
-    task_prepare: TaskPrepareService[CTX_DEFAULT]
-    task_query: TaskQueryService[CTX_DEFAULT]
+    attribute: AttributeService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ]
+    attribute_prepare: AttributePrepareService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ]
+    attribute_query: AttributeQueryService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ]
+    community: CommunityService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ]
+    community_prepare: CommunityPrepareService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ]
+    community_query: CommunityQueryService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ]
+    list: ListService[DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT]
+    list_prepare: ListPrepareService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ]
+    list_query: ListQueryService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ]
+    member: MemberService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ]
+    member_query: MemberQueryService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ]
+    member_task: MemberTaskService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ]
+    member_task_prepare: MemberTaskPrepareService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ]
+    member_task_query: MemberTaskQueryService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ]
+    server: ServerService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ]
+    task: TaskService[DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT]
+    task_prepare: TaskPrepareService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ]
+    task_query: TaskQueryService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ]
     user: UserService

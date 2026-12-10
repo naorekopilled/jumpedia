@@ -7,20 +7,13 @@ import discord
 from sqlalchemy.orm import Session
 
 import jumpedia.db.session
-from jumpedia.domain.entities.community import CommunityEntity
-from jumpedia.domain.entities.list import ListEntity
-from jumpedia.domain.entities.member import MemberEntity
 from jumpedia.domain.enums.rank import ServerRank
 from jumpedia.domain.errors.business import (
     AnyBusinessErrorT,
-    BusinessError,
     FileLineError,
-    NoDefaultSelectedList,
-    NotInCommunity,
     NotInServer,
 )
 from jumpedia.domain.errors.internal import InternalError
-from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.domain.typing.common import ID
 from jumpedia.domain.typing.server import ServerID
 from jumpedia.domain.typing.user import UserID
@@ -37,13 +30,10 @@ from jumpedia.interfaces.shared.dsls.core.errors.eval import AnyEvalErrorT
 from jumpedia.interfaces.shared.dsls.core.errors.lex import AnyLexErrorT
 from jumpedia.interfaces.shared.dsls.core.errors.parse import AnyParseErrorT
 from jumpedia.interfaces.shared.message import messages
-from jumpedia.interfaces.shared.message.formatting import F
 from jumpedia.repositories.api_key import ApiKeyRepository
 from jumpedia.repositories.attribute import AttributeRepository
 from jumpedia.repositories.collection_entry import CollectionEntryRepository
 from jumpedia.repositories.community import CommunityRepository
-from jumpedia.repositories.dtos.member import MemberInsert
-from jumpedia.repositories.dtos.user import UserInsert
 from jumpedia.repositories.field_slot import FieldSlotRepository
 from jumpedia.repositories.list import ListRepository
 from jumpedia.repositories.member import MemberRepository
@@ -60,12 +50,16 @@ from jumpedia.services.attribute import (
     AttributeService,
 )
 from jumpedia.services.community import (
-    CommunityAccessService,
     CommunityPrepareService,
     CommunityQueryService,
     CommunityService,
 )
-from jumpedia.services.contexts import DiscordServiceContext
+from jumpedia.services.contexts.discord import (
+    DiscordCommunityLookupT,
+    DiscordListLookupT,
+    DiscordServiceContext,
+    DiscordUserLookupT,
+)
 from jumpedia.services.dtos.user import UserData
 from jumpedia.services.internal.collection import CollectionBuildService
 from jumpedia.services.internal.edit_mode import EditModeService
@@ -128,22 +122,6 @@ def _get_server_rank(member: discord.Member) -> ServerRank:
     return ServerRank.USER
 
 
-def _get_priority_list(
-    ctx: DiscordServiceContext, list_repository: ListRepository
-) -> ListEntity | None:
-    member = ctx.member()
-
-    if member.selected_list_id is not None:
-        return list_repository.get_by_id_or_raise(member.selected_list_id)
-
-    community = ctx.community()
-
-    if community.default_selected_list_id is not None:
-        return list_repository.get_by_id_or_raise(community.default_selected_list_id)
-
-    raise NoDefaultSelectedList(community)
-
-
 def _create_discord_interfaces_services_object(
     session: Session, server_member: discord.Member
 ) -> DiscordInterfaceServices:
@@ -168,31 +146,26 @@ def _create_discord_interfaces_services_object(
         ),
         ServerID(ID(server_member.guild.id)),
         _get_server_rank(server_member),
-        lambda ctx: community_repository.get_by_server_id(ctx._server_id),
-        lambda ctx: member_repository.get_by_user_id_and_community_id(
-            ctx.user().user_id, ctx.community().community_id
-        ),
-        lambda ctx: _get_priority_list(ctx, list_repository),
-    )
-
-    community_access_service = CommunityAccessService(
-        ctx, community_repository, member_repository
+        user_repository,
+        community_repository,
+        member_repository,
+        list_repository,
     )
 
     member_existence_service = MemberExistenceService(member_repository)
-    permission_service = PermissionService(ctx)
-    server_permission_service = ServerPermissionService(ctx)
+    permission_service = PermissionService()
+    server_permission_service = ServerPermissionService()
 
     member_access_service = MemberAccessService(
         ctx,
         member_existence_service,
         permission_service,
     )
-    list_access_service: ListAccessService[CTX_DEFAULT] = ListAccessService(
-        ctx, list_repository, community_access_service
-    )
-    attribute_access_service: AttributeAccessService[CTX_DEFAULT] = (
-        AttributeAccessService(attribute_repository, list_access_service)
+    list_access_service: ListAccessService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = ListAccessService(ctx, list_repository)
+    attribute_access_service: AttributeAccessService = AttributeAccessService(
+        attribute_repository
     )
     slot_type_service = SlotTypeService()
     strs_service = StrsService()
@@ -202,13 +175,15 @@ def _create_discord_interfaces_services_object(
     field_mapping_transformation_service = FieldMappingTransformationService(
         slot_type_service
     )
-    task_access_service: TaskAccessService[CTX_DEFAULT] = TaskAccessService(
-        task_repository, edit_mode_service, list_access_service, strs_service
-    )
-    member_task_access_service = MemberTaskAccessService(
-        ctx, member_task_repository, member_existence_service
-    )
-    field_mapping_service: FieldMappingService[CTX_DEFAULT] = FieldMappingService(
+    task_access_service: TaskAccessService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = TaskAccessService(task_repository, edit_mode_service, strs_service)
+    member_task_access_service: MemberTaskAccessService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = MemberTaskAccessService(ctx, member_task_repository)
+    field_mapping_service: FieldMappingService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = FieldMappingService(
         ctx,
         attribute_repository,
         collection_entry_repository,
@@ -217,10 +192,9 @@ def _create_discord_interfaces_services_object(
         member_repository,
         member_task_repository,
         task_repository,
-        list_access_service,
+        user_repository,
         field_mapping_extraction_service,
         field_mapping_transformation_service,
-        member_existence_service,
         member_task_access_service,
         slot_type_service,
         task_access_service,
@@ -232,15 +206,15 @@ def _create_discord_interfaces_services_object(
     api_key_service = ApiService(
         ctx,
         api_key_repository,
-        community_access_service,
-        member_existence_service,
-        user_existence_service,
         permission_service,
     )
     attribute_prepare_service = AttributePrepareService(
-        attribute_access_service, permission_service
+        ctx, attribute_access_service, permission_service
     )
-    attribute_service: AttributeService[CTX_DEFAULT] = AttributeService(
+    attribute_service: AttributeService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = AttributeService(
+        ctx,
         attribute_repository,
         collection_entry_repository,
         field_slot_repository,
@@ -248,69 +222,66 @@ def _create_discord_interfaces_services_object(
         attribute_access_service,
         collection_build_service,
         edit_mode_service,
-        list_access_service,
         permission_service,
         strs_service,
     )
-    attribute_query_service = AttributeQueryService(
+    attribute_query_service: AttributeQueryService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = AttributeQueryService(
+        ctx,
         attribute_repository,
         collection_entry_repository,
         attribute_access_service,
-        list_access_service,
-        member_access_service,
     )
-    list_service = ListService(
-        ctx,
-        attribute_repository,
-        list_repository,
-        list_access_service,
-        permission_service,
-    )
-    community_prepare_service = CommunityPrepareService(ctx, permission_service)
-    community_service = CommunityService(
+    list_service: ListService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = ListService(ctx, attribute_repository, list_repository, permission_service)
+    community_prepare_service: CommunityPrepareService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = CommunityPrepareService(ctx, permission_service)
+    community_service: CommunityService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = CommunityService(
         ctx,
         community_repository,
         server_repository,
-        list_access_service,
         list_service,
-        member_access_service,
         member_existence_service,
         permission_service,
-        user_existence_service,
     )
-    community_query_service = CommunityQueryService(
-        community_repository,
-        list_repository,
-        member_repository,
-        task_repository,
-        community_access_service,
+    community_query_service: CommunityQueryService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = CommunityQueryService(
+        ctx, community_repository, list_repository, member_repository, task_repository
     )
-    list_prepare_service = ListPrepareService(list_access_service, permission_service)
-    list_query_service = ListQueryService(
+    list_prepare_service: ListPrepareService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = ListPrepareService(ctx, permission_service)
+    list_query_service: ListQueryService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = ListQueryService(
+        ctx,
         attribute_repository,
         list_repository,
         task_repository,
-        community_access_service,
-        list_access_service,
     )
-    member_service = MemberService(
+    member_service: MemberService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = MemberService(
         ctx,
         member_repository,
-        list_access_service,
         member_access_service,
-        member_existence_service,
         permission_service,
-        user_existence_service,
     )
-    member_query_service = MemberQueryService(
+    member_query_service: MemberQueryService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = MemberQueryService(
         ctx,
-        community_repository,
         list_repository,
-        member_repository,
-        member_existence_service,
-        user_existence_service,
     )
-    member_task_service = MemberTaskService(
+    member_task_service: MemberTaskService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = MemberTaskService(
         ctx,
         attribute_repository,
         collection_entry_repository,
@@ -320,7 +291,9 @@ def _create_discord_interfaces_services_object(
         member_access_service,
         task_access_service,
     )
-    member_task_prepare_service = MemberTaskPrepareService(
+    member_task_prepare_service: MemberTaskPrepareService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = MemberTaskPrepareService(
         ctx,
         attribute_repository,
         collection_entry_repository,
@@ -332,15 +305,20 @@ def _create_discord_interfaces_services_object(
         member_access_service,
         task_access_service,
     )
-    member_task_query_service = MemberTaskQueryService(field_mapping_service)
-    server_service = ServerService(
+    member_task_query_service: MemberTaskQueryService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = MemberTaskQueryService(field_mapping_service)
+    server_service: ServerService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = ServerService(
         ctx,
-        community_repository,
         server_repository,
-        community_access_service,
         server_permission_service,
     )
-    task_prepare_service = TaskPrepareService(
+    task_prepare_service: TaskPrepareService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = TaskPrepareService(
+        ctx,
         attribute_repository,
         collection_entry_repository,
         field_slot_repository,
@@ -348,24 +326,25 @@ def _create_discord_interfaces_services_object(
         field_mapping_build_service,
         list_access_service,
         permission_service,
-        strs_service,
         task_access_service,
     )
-    task_service = TaskService(
+    task_service: TaskService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = TaskService(
+        ctx,
         attribute_repository,
         collection_entry_repository,
         field_slot_repository,
         task_repository,
-        edit_mode_service,
         field_mapping_build_service,
-        list_access_service,
         permission_service,
-        strs_service,
         task_access_service,
     )
-    task_query_service = TaskQueryService(field_mapping_service)
-    user_service = UserService(
-        user_repository, permission_service, user_existence_service
+    task_query_service: TaskQueryService[
+        DiscordUserLookupT, DiscordCommunityLookupT, DiscordListLookupT
+    ] = TaskQueryService(field_mapping_service)
+    user_service: UserService = UserService(
+        ctx, user_repository, permission_service, user_existence_service
     )
 
     return DiscordInterfaceServices(
@@ -414,7 +393,7 @@ async def _handle_error(
         await dsl_error_handling.handle_eval_error(interaction, e, file_line)
 
     else:
-        raise AssertionError(f"'{e=}' is not any business or DSL error type")
+        raise TypeError(f"'{e=}' is not any business or DSL error type")
 
 
 type FuncIn[T, **P] = t.Callable[
@@ -472,7 +451,7 @@ def with_context[T: BaseDiscordInterface, **P](
                         DiscordInterfaceContext(
                             services,
                             interaction,
-                            session.commit,
+                            session,
                         ),
                         *args,
                         **kwargs,

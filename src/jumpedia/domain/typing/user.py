@@ -6,7 +6,7 @@ lazy from jumpedia.domain.value_objects.user import UserNameStr
 
 UserID = t.NewType("UserID", ID)
 
-UserMemberEntity = t.NewType("UserMemberEntity", UserEntity)
+ActorUserEntity = t.NewType("ActorUserEntity", UserEntity)
 
 
 class UserCreationDataT(t.Protocol):

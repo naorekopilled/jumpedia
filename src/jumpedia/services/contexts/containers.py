@@ -6,19 +6,20 @@ from jumpedia.domain.entities.member import MemberEntity
 from jumpedia.domain.entities.user import UserEntity
 
 
-class UserAndMember(t.NamedTuple):
-    user: UserEntity
-    member: MemberEntity
-
-
-class UserCommunityMember(t.NamedTuple):
-    user: UserEntity
+class UserCommunityMember[
+    UserT: UserEntity = UserEntity,
+    MemberT: MemberEntity = MemberEntity,
+](t.NamedTuple):
+    user: UserT
     community: CommunityEntity
-    member: MemberEntity
+    member: MemberT
 
 
-class UserCommunityMemberList(t.NamedTuple):
-    user: UserEntity
+class UserCommunityMemberList[
+    UserT: UserEntity = UserEntity,
+    MemberT: MemberEntity = MemberEntity,
+](t.NamedTuple):
+    user: UserT
     community: CommunityEntity
-    member: MemberEntity
+    member: MemberT
     list: ListEntity

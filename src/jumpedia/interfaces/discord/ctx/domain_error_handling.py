@@ -24,6 +24,7 @@ from jumpedia.domain.errors.business import (
     FileLineCountsDiffer,
     FileNotUtf8,
     FileTooBig,
+    InvalidApiKey,
     InvalidSlotForSlotType,
     MemberAlreadyHasTask,
     MemberDoesNotHaveTask,
@@ -53,6 +54,7 @@ from jumpedia.domain.errors.business import (
     UserAlreadyHasApiKey,
     UserAlreadyHasRank,
     UserDoesNotHaveApiKey,
+    UserNotFoundById,
 )
 from jumpedia.domain.value_objects.file_line import FileLine
 from jumpedia.infrastructure import paste
@@ -238,7 +240,7 @@ async def handle_domain_error(
 
             try:
                 link = paste.create_and_get_link(headers, rows)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 debug_msg = t"Paste API is currently not reachable, so a list of invalid {F.format(Concept.FIELD, plural=True)} cannot be shown!"
             else:
                 debug_msg = t"All invalid {F.format(Concept.FIELD, plural=True)}:\n{F.raw(link)}"
@@ -393,7 +395,7 @@ async def handle_domain_error(
 
             try:
                 link = paste.create_and_get_link(headers, rows)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 debug_msg = t"Paste API is currently not reachable, so a list of invalid {F.format(Concept.FIELD_SLOT, plural=True)} cannot be shown!"
             else:
                 debug_msg = t"All invalid {F.format(Concept.FIELD_SLOT, plural=True)}:\n{F.raw(link)}"
@@ -520,5 +522,19 @@ async def handle_domain_error(
                 t"The {F.full_mention(e.user)} does not have an {F.format(Concept.API_KEY)}!",
             )
 
+        # --- Technically API Only ---
+        case InvalidApiKey():
+            await messages.error(
+                interaction,
+                t"Invalid {F.format(Concept.API_KEY)}",
+                body=t"The specified {F.format(Concept.API_KEY)} is invalid!",
+            )
+
+        case UserNotFoundById():
+            await messages.error(
+                interaction,
+                t"{F.format(Concept.USER)} Not Found",
+                t"The {F.format(Concept.USER)} with the ID {F.string(str(e.id))} could not be found!",
+            )
         case _:
             t.assert_never(e)

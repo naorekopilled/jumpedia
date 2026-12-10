@@ -8,23 +8,22 @@ from jumpedia.domain.entities.member import MemberEntity
 from jumpedia.domain.entities.user import UserEntity
 from jumpedia.domain.enums.rank import ServerRank
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
+from jumpedia.domain.typing.member import ActorMemberEntity
 from jumpedia.domain.typing.server import ServerID
-from jumpedia.domain.typing.user import UserID
-from jumpedia.domain.value_objects.community import CommunityNameStr
-from jumpedia.domain.value_objects.list import ListNameStr
+from jumpedia.domain.typing.user import ActorUserEntity
 from jumpedia.services.contexts.containers import (
     UserCommunityMember,
     UserCommunityMemberList,
 )
 lazy from jumpedia.services.contexts.api import (
-    ApiCommunityNameT,
-    ApiListNameT,
+    ApiCommunityLookupT,
+    ApiListLookupT,
     ApiServiceContext,
     ApiUserLookupT,
 )
 lazy from jumpedia.services.contexts.discord import (
-    DiscordCommunityNameT,
-    DiscordListNameT,
+    DiscordCommunityLookupT,
+    DiscordListLookupT,
     DiscordServiceContext,
     DiscordUserLookupT,
 )
@@ -32,19 +31,21 @@ lazy from jumpedia.services.contexts.discord import (
 type GenericUserLookupT[T = t.Never] = (
     Intersection[DiscordUserLookupT, ApiUserLookupT] | T
 )
-type GenericCommunityNameT[T = t.Never] = (
-    Intersection[DiscordCommunityNameT, ApiCommunityNameT] | T
+type GenericCommunityLookupT[T = t.Never] = (
+    Intersection[DiscordCommunityLookupT, ApiCommunityLookupT] | T
 )
-type GenericListNameT[T = t.Never] = Intersection[DiscordListNameT, ApiListNameT] | T
+type GenericListLookupT[T = t.Never] = (
+    Intersection[DiscordListLookupT, ApiListLookupT] | T
+)
 
 type NoDefaultGenericUserLookupT[T = t.Never] = Intersection[
     GenericUserLookupT[T], Not[CTX_DEFAULT]
 ]
-type NoDefaultGenericCommunityNameT[T = t.Never] = Intersection[
-    GenericCommunityNameT[T], Not[CTX_DEFAULT]
+type NoDefaultGenericCommunityLookupT[T = t.Never] = Intersection[
+    GenericCommunityLookupT[T], Not[CTX_DEFAULT]
 ]
-type NoDefaultGenericListNameT[T = t.Never] = Intersection[
-    GenericListNameT[T], Not[CTX_DEFAULT]
+type NoDefaultGenericListLookupT[T = t.Never] = Intersection[
+    GenericListLookupT[T], Not[CTX_DEFAULT]
 ]
 
 
@@ -61,10 +62,26 @@ class UserServiceContextT[
     @t.overload
     def user(
         self,
+        user_lookup: CTX_DEFAULT,
+        *,
+        optional: t.Literal[True],
+    ) -> ActorUserEntity | None: ...
+
+    @t.overload
+    def user(
+        self,
+        user_lookup: CTX_DEFAULT,
+        *,
+        optional: t.Literal[False] = False,
+    ) -> ActorUserEntity: ...
+
+    @t.overload
+    def user(
+        self,
         user_lookup: GenericUserLookupT[UserLookupT],
         *,
         optional: t.Literal[True],
-    ) -> UserEntity | None: ...
+    ) -> ActorUserEntity | UserEntity | None: ...
 
     @t.overload
     def user(
@@ -81,7 +98,7 @@ class CommunityServiceContextT[
     @t.overload
     def community(
         self,
-        community_name: GenericCommunityNameT[CommunityNameT],
+        community_lookup: GenericCommunityLookupT[CommunityNameT],
         *,
         optional: t.Literal[False] = False,
     ) -> CommunityEntity: ...
@@ -89,19 +106,35 @@ class CommunityServiceContextT[
     @t.overload
     def community(
         self,
-        community_name: GenericCommunityNameT[CommunityNameT],
+        community_lookup: GenericCommunityLookupT[CommunityNameT],
         *,
         optional: t.Literal[True],
     ) -> CommunityEntity | None: ...
 
 
-class MemberServiceContextT[
-    UserLookupT,
-](t.Protocol):
+class MemberServiceContextT(t.Protocol):
     @t.overload
     def member(
         self,
-        user_lookup: GenericUserLookupT[UserLookupT],
+        user: ActorUserEntity,
+        community: CommunityEntity,
+        *,
+        optional: t.Literal[False] = False,
+    ) -> ActorMemberEntity: ...
+
+    @t.overload
+    def member(
+        self,
+        user: ActorUserEntity,
+        community: CommunityEntity,
+        *,
+        optional: t.Literal[True],
+    ) -> ActorMemberEntity | None: ...
+
+    @t.overload
+    def member(
+        self,
+        user: UserEntity,
         community: CommunityEntity,
         *,
         optional: t.Literal[False] = False,
@@ -110,7 +143,7 @@ class MemberServiceContextT[
     @t.overload
     def member(
         self,
-        user_lookup: GenericUserLookupT[UserLookupT],
+        user: UserEntity,
         community: CommunityEntity,
         *,
         optional: t.Literal[True],
@@ -125,7 +158,7 @@ class ListServiceContextT[
         self,
         community: CommunityEntity,
         member: MemberEntity,
-        list_name: GenericListNameT[ListNameT],
+        list_lookup: GenericListLookupT[ListNameT],
         *,
         optional: t.Literal[False] = False,
     ) -> ListEntity: ...
@@ -135,7 +168,7 @@ class ListServiceContextT[
         self,
         community: CommunityEntity,
         member: MemberEntity,
-        list_name: GenericListNameT[ListNameT],
+        list_lookup: GenericListLookupT[ListNameT],
         *,
         optional: t.Literal[True],
     ) -> ListEntity | None: ...
@@ -145,11 +178,19 @@ class UserCommunityMemberServiceContextT[
     UserLookupT,
     CommunityNameT,
 ](t.Protocol):
+    @t.overload
+    def user_community_member(
+        self,
+        user_lookup: CTX_DEFAULT,
+        community_lookup: GenericCommunityLookupT[CommunityNameT],
+    ) -> UserCommunityMember[ActorUserEntity, ActorMemberEntity]: ...
+
+    @t.overload
     def user_community_member(
         self,
         user_lookup: GenericUserLookupT[UserLookupT],
-        community_name: GenericCommunityNameT[CommunityNameT],
-    ) -> UserCommunityMember: ...
+        community_lookup: GenericCommunityLookupT[CommunityNameT],
+    ) -> UserCommunityMember[UserEntity, MemberEntity]: ...
 
 
 class UserCommunityMemberListServiceContextT[
@@ -157,12 +198,21 @@ class UserCommunityMemberListServiceContextT[
     CommunityNameT,
     ListNameT,
 ](t.Protocol):
+    @t.overload
     def user_community_member_list(
         self,
-        user_lookup: GenericUserLookupT[UserLookupT] | UserLookupT,
-        community_name: GenericCommunityNameT[CommunityNameT],
-        list_name: GenericListNameT[ListNameT],
-    ) -> UserCommunityMemberList: ...
+        user_lookup: CTX_DEFAULT,
+        community_lookup: GenericCommunityLookupT[CommunityNameT],
+        list_lookup: GenericListLookupT[ListNameT],
+    ) -> UserCommunityMemberList[ActorUserEntity, ActorMemberEntity]: ...
+
+    @t.overload
+    def user_community_member_list(
+        self,
+        user_lookup: GenericUserLookupT[UserLookupT],
+        community_lookup: GenericCommunityLookupT[CommunityNameT],
+        list_lookup: GenericListLookupT[ListNameT],
+    ) -> UserCommunityMemberList[UserEntity, MemberEntity]: ...
 
 
 class GenericServiceContextT[
@@ -172,7 +222,7 @@ class GenericServiceContextT[
 ](
     UserServiceContextT[UserLookupT],
     CommunityServiceContextT[CommunityNameT],
-    MemberServiceContextT[UserLookupT],
+    MemberServiceContextT,
     ListServiceContextT[ListNameT],
     UserCommunityMemberServiceContextT[UserLookupT, CommunityNameT],
     UserCommunityMemberListServiceContextT[
@@ -205,15 +255,15 @@ type AnyServiceContextT = DiscordServiceContext | ApiServiceContext
 
 def _type_check_api(ctx: ApiServiceContext) -> None:
     _: GenericServiceContextT[
-        GenericUserLookupT[UserID],
-        CommunityNameStr,
-        ListNameStr,
+        ApiUserLookupT,
+        ApiCommunityLookupT,
+        ApiListLookupT,
     ] = ctx
 
 
 def _type_check_discord(ctx: DiscordServiceContext) -> None:
     _: GenericServerServiceContextT[
-        t.Never,
-        CTX_DEFAULT,
-        CTX_DEFAULT,
+        DiscordUserLookupT,
+        DiscordCommunityLookupT,
+        DiscordListLookupT,
     ] = ctx

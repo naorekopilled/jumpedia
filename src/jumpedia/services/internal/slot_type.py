@@ -40,7 +40,7 @@ class SlotTypeService:
             case AttributeSlotType.INTEGER:
                 try:
                     n = int(str(slot))
-                except Exception:
+                except Exception:  # noqa: BLE001
                     raise InvalidSlotForSlotType(type, slot)
 
                 s = str(n)

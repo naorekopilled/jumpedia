@@ -3,7 +3,6 @@ from dataclasses import dataclass
 
 from jumpedia.domain.entities.community import CommunityEntity
 from jumpedia.domain.entities.list import ListEntity
-from jumpedia.domain.entities.member import MemberEntity
 from jumpedia.domain.enums.attribute import AttributeKind, AttributeType
 from jumpedia.domain.enums.concept import Concept
 from jumpedia.domain.enums.rank import CommunityRank
@@ -13,15 +12,16 @@ from jumpedia.domain.errors.business import (
     SynAlreadyTaken,
 )
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
+from jumpedia.domain.typing.member import ActorMemberEntity
 from jumpedia.domain.value_objects.attribute import KindedAttributeDefaultProperties
 from jumpedia.domain.value_objects.list import ListNameStr
 from jumpedia.repositories.dtos.attribute import AttributeInsert
 from jumpedia.repositories.dtos.list import ListInsert
 from jumpedia.services.contexts.typing import (
-    GenericCommunityNameT,
-    GenericListNameT,
+    GenericCommunityLookupT,
+    GenericListLookupT,
     GenericServiceContextT,
-    NoDefaultGenericListNameT,
+    NoDefaultGenericListLookupT,
 )
 lazy from jumpedia.repositories.attribute import AttributeRepository
 lazy from jumpedia.repositories.list import ListRepository
@@ -49,15 +49,15 @@ class ListService[
 
     def create(
         self,
-        community_name: GenericCommunityNameT[CtxCommunityNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
         name: ListNameStr,
     ) -> ListEntity:
         actor_user, community, actor_member = self._ctx.user_community_member(
-            CTX_DEFAULT, community_name
+            CTX_DEFAULT, community_lookup
         )
 
         self._permission_service.ensure_community_rank(
-            actor_user, actor_member, CommunityRank.ADMINISTRATOR
+            SameUserAndMember(actor_user, actor_member), CommunityRank.ADMINISTRATOR
         )
 
         list_count = self._list_repository.count_by_community(community.community_id)
@@ -98,16 +98,16 @@ class ListService[
 
     def edit_name(
         self,
-        community_name: GenericCommunityNameT[CtxCommunityNameT],
-        current_name: NoDefaultGenericListNameT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
+        current_name: NoDefaultGenericListLookupT[CtxListNameT],
         new_name: ListNameStr,
     ) -> ListNameStr:
         actor_user, community, actor_member, lst = self._ctx.user_community_member_list(
-            CTX_DEFAULT, community_name, current_name
+            CTX_DEFAULT, community_lookup, current_name
         )
 
         self._permission_service.ensure_community_rank(
-            actor_user, actor_member, CommunityRank.ADMINISTRATOR
+            SameUserAndMember(actor_user, actor_member), CommunityRank.ADMINISTRATOR
         )
 
         existing = self._ctx.list(community, actor_member, new_name, optional=True)
@@ -137,15 +137,15 @@ class ListPrepareService[
 
     def delete(
         self,
-        community_name: GenericCommunityNameT[CtxCommunityNameT],
-        name: NoDefaultGenericListNameT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
+        name: NoDefaultGenericListLookupT[CtxListNameT],
     ) -> tuple[PreparedDeleteList, CommunityEntity, ListEntity]:
         actor_user, community, actor_member, lst = self._ctx.user_community_member_list(
-            CTX_DEFAULT, community_name, name
+            CTX_DEFAULT, community_lookup, name
         )
 
         self._permission_service.ensure_community_rank(
-            actor_user, actor_member, CommunityRank.ADMINISTRATOR
+            SameUserAndMember(actor_user, actor_member), CommunityRank.ADMINISTRATOR
         )
 
         return PreparedDeleteList(lst.list_id), community, lst
@@ -169,11 +169,11 @@ class ListQueryService[
 
     def get_info(
         self,
-        community_name: GenericCommunityNameT[CtxCommunityNameT],
-        name: GenericListNameT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
+        name: GenericListLookupT[CtxListNameT],
     ) -> ListInfo:
         _, community, _, lst = self._ctx.user_community_member_list(
-            CTX_DEFAULT, community_name, name
+            CTX_DEFAULT, community_lookup, name
         )
 
         attributes = self._attribute_repository.get_all_by_list_id_ordered_by_position(
@@ -190,9 +190,9 @@ class ListQueryService[
         )
 
     def get_summaries(
-        self, community_name: GenericCommunityNameT[CtxCommunityNameT]
+        self, community_lookup: GenericCommunityLookupT[CtxCommunityNameT]
     ) -> tuple[ListSummary, ...]:
-        community = self._ctx.community(community_name)
+        community = self._ctx.community(community_lookup)
 
         lists = self._list_repository.get_all_by_community(community.community_id)
 
@@ -233,41 +233,36 @@ class ListAccessService[
 
     _list_repository: ListRepository
 
-    def get_many(
+    def get_many_strict(
         self,
         community: CommunityEntity,
-        actor_member: MemberEntity,
-        list_names: t.Collection[GenericListNameT[CtxListNameT]],
-    ) -> dict[GenericListNameT[CtxListNameT], ListEntity]:
-        """Every named list in one query. A name without a list is left out, so the
-        line naming it can fail with `get_named_or_raise`.
-        """
+        actor_member: ActorMemberEntity,
+        list_lookups: t.Collection[GenericListLookupT[CtxListNameT]],
+    ) -> dict[GenericListLookupT[CtxListNameT], ListEntity]:
+        """Get every specified list in one query.
 
-        res: dict[GenericListNameT[CtxListNameT], ListEntity] = {}
+        If a list is not found"""
 
-        for lst in list_names:
-            if not isinstance(lst, ListNameStr):
-                res[lst] = self._ctx.list(community, actor_member, lst)
+        res: dict[GenericListLookupT[CtxListNameT], ListEntity] = {}
+
+        list_names_to_query: list[ListNameStr] = []
+
+        for list_lookup in list_lookups:
+            if isinstance(list_lookup, ListNameStr):
+                list_names_to_query.append(list_lookup)
+            else:
+                res[list_lookup] = self._ctx.list(community, actor_member, list_lookup)
+
+        del list_lookups
 
         list_name_to_entity = self._list_repository.get_by_community_and_names(
-            community.community_id,
-            tuple(name for name in list_names if isinstance(name, ListNameStr)),
+            community.community_id, list_names_to_query
         )
+
+        for list_lookup in list_names_to_query:
+            if list_lookup not in list_name_to_entity:
+                raise NotFoundByName(Concept.LIST, list_lookup)
 
         res.update(list_name_to_entity.items())
 
         return res
-
-    def get_named_or_raise[T: NoDefaultGenericListNameT[CtxListNameT]](
-        self,
-        lists: t.Mapping[T, ListEntity],
-        list_name: T,
-    ) -> ListEntity:
-        lst = lists.get(list_name)
-
-        if lst is None:
-            assert isinstance(list_name, ListNameStr)
-
-            raise NotFoundByName(Concept.LIST, list_name)
-
-        return lst

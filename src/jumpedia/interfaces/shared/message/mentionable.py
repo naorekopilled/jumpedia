@@ -5,7 +5,6 @@ from jumpedia.domain.entities.attribute import AttributeEntity
 from jumpedia.domain.entities.base import BaseEntity
 from jumpedia.domain.entities.community import CommunityEntity
 from jumpedia.domain.entities.list import ListEntity
-from jumpedia.domain.entities.member import MemberEntity
 from jumpedia.domain.entities.task import TaskEntity
 from jumpedia.domain.entities.user import UserEntity
 from jumpedia.domain.enums.attribute import (
@@ -16,6 +15,7 @@ from jumpedia.domain.enums.attribute import (
 from jumpedia.domain.enums.concept import Concept
 from jumpedia.domain.enums.rank import AnyRankT, CommunityRank, MetaRank, ServerRank
 from jumpedia.domain.typing.entity import NamedEntityT
+from jumpedia.domain.value_objects.member import SameUserAndMember
 from jumpedia.interfaces.shared.dsls.core.lex import Token, TokenType
 from jumpedia.interfaces.shared.message.formattable import FormattableT
 
@@ -25,6 +25,7 @@ type MentionableT = (
     | AttributeSlotType
     | AttributeType
     | NamedEntityT
+    | SameUserAndMember
     | Token
     | TokenType
 )
@@ -83,6 +84,9 @@ def get_name_of_mentionable(mentionable: MentionableT) -> str:
         case BaseEntity() as entity:
             return str(entity.name)
 
+        case SameUserAndMember() as same_user_and_member:
+            return str(same_user_and_member.user.name)
+
         case Token() as token:
             return token.value
 
@@ -106,10 +110,10 @@ def mentionable_to_formattable(mentionable: MentionableT) -> FormattableT:
             return Concept.COMMUNITY_RANK
         case ListEntity():
             return Concept.LIST
-        case MemberEntity():
-            return Concept.MEMBER
         case MetaRank():
             return Concept.META_RANK
+        case SameUserAndMember():
+            return Concept.MEMBER
         case ServerRank():
             return Concept.SERVER_RANK
         case TaskEntity():

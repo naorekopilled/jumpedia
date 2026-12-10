@@ -93,12 +93,12 @@ def table_data_to_str(
 ) -> list[str]:
     HEADERS: t.Final[tuple[str, ...]] = tuple(headers)
 
-    if not headers:
+    del headers
+
+    if not HEADERS:
         raise ValueError("Empty headers")
 
     COL_COUNT = len(HEADERS)
-
-    del headers
 
     VALIDATED_ROW_BASE: t.Final[list[str]] = [""] * COL_COUNT
     validated_rows: list[list[str]] = []

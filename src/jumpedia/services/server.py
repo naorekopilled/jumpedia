@@ -7,7 +7,7 @@ from jumpedia.domain.sentinels.default import CTX_DEFAULT
 lazy from jumpedia.repositories.server import ServerRepository
 lazy from jumpedia.services.contexts.typing import (
     GenericServerServiceContextT,
-    NoDefaultGenericCommunityNameT,
+    NoDefaultGenericCommunityLookupT,
 )
 lazy from jumpedia.services.internal.permission import (
     ServerPermissionService,
@@ -31,7 +31,7 @@ class ServerService[
     _server_permission_service: ServerPermissionService
 
     def link(
-        self, community_name: NoDefaultGenericCommunityNameT[CtxCommunityNameT]
+        self, community_lookup: NoDefaultGenericCommunityLookupT[CtxCommunityNameT]
     ) -> CommunityEntity:
         self._server_permission_service.ensure_server_rank(
             self._ctx.user(CTX_DEFAULT),
@@ -44,7 +44,7 @@ class ServerService[
         if community is not None:
             raise ServerAlreadyLinked(community)
 
-        community = self._ctx.community(community_name)
+        community = self._ctx.community(community_lookup)
 
         self._server_repository.link(community, self._ctx.server_id())
 

@@ -4,14 +4,13 @@ import typing as t
 from dataclasses import dataclass
 
 from jumpedia.domain.entities.attribute import AttributeEntity
-from jumpedia.domain.entities.base import BaseEntity
 from jumpedia.domain.entities.user import UserEntity
 from jumpedia.domain.enums.attribute import AttributeSlotType
 from jumpedia.domain.enums.concept import Concept
 from jumpedia.domain.typing.common import ID
 from jumpedia.domain.typing.entity import NamedEntityT
+from jumpedia.domain.value_objects.member import SameUserAndMember
 lazy from jumpedia.domain.entities.community import CommunityEntity
-lazy from jumpedia.domain.entities.member import MemberEntity
 lazy from jumpedia.domain.entities.task import TaskEntity
 lazy from jumpedia.domain.enums.rank import (
     AnyRankT,
@@ -75,7 +74,7 @@ type AnyBusinessErrorT = (
     | UserAlreadyHasApiKey
     | UserDoesNotHaveApiKey
     | InvalidApiKey
-    | NotFoundByIdExpected
+    | UserNotFoundById
 )
 
 
@@ -201,12 +200,12 @@ class TasksDoNotMatchMinOrMaxSlotCountCriteria(BusinessError):
 # --- Member Task --- #
 @dataclass()
 class MemberDoesNotHaveTask(BusinessError):
-    member: MemberEntity
+    member: SameUserAndMember
 
 
 @dataclass()
 class MemberAlreadyHasTask(BusinessError):
-    member: MemberEntity
+    member: SameUserAndMember
     task: TaskEntity
 
 
@@ -394,6 +393,5 @@ class InvalidApiKey(BusinessError):
 
 
 @dataclass()
-class NotFoundByIdExpected(BusinessError):
-    type: type[BaseEntity]
+class UserNotFoundById(BusinessError):
     id: ID

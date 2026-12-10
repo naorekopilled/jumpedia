@@ -12,6 +12,9 @@ from jumpedia.domain.errors.business import (
     NotAllowed,
     UserAlreadyHasRank,
 )
+from jumpedia.domain.typing.member import ActorMemberEntity
+from jumpedia.domain.typing.user import ActorUserEntity
+from jumpedia.domain.value_objects.member import SameUserAndMember
 
 # --- Do not dare touching this. You will be banned. --- #
 JONIKAUF_ID: t.Final[int] = 679564566769827841
@@ -25,23 +28,26 @@ class PermissionService:
 
     def ensure_community_rank(
         self,
-        user: UserEntity,
-        member: MemberEntity,
+        user_member: SameUserAndMember,
         required_community_rank: CommunityRank,
     ) -> None:
         if (
-            user.meta_rank < MetaRank.ADMINISTRATOR
-            and member.community_rank < required_community_rank
+            user_member.user.meta_rank < MetaRank.ADMINISTRATOR
+            and user_member.member.community_rank < required_community_rank
         ):
-            raise NotAllowed(member.community_rank, required_community_rank)
+            raise NotAllowed(user_member.member.community_rank, required_community_rank)
 
     def ensure_actor_can_act_for_other_members(
-        self, user: UserEntity, member: MemberEntity
+        self, user_member: SameUserAndMember
     ) -> None:
-        self.ensure_community_rank(user, member, CommunityRank.MODERATOR)
+        self.ensure_community_rank(user_member, CommunityRank.MODERATOR)
 
     def ensure_user_can_set_meta_rank_for_target_user(
-        self, *, actor_user: UserEntity, target_user: UserEntity, meta_rank: MetaRank
+        self,
+        *,
+        actor_user: ActorUserEntity,
+        target_user: UserEntity,
+        meta_rank: MetaRank,
     ) -> None:
         # This is so Joni can give himself the Owner Rank.
         # This is the only exception EVER, but really nice to have for development.
@@ -68,7 +74,7 @@ class PermissionService:
         self,
         *,
         actor_user: UserEntity,
-        actor_member: MemberEntity,
+        actor_member: ActorMemberEntity,
         target_member: MemberEntity,
         community_rank: CommunityRank,
     ) -> None:

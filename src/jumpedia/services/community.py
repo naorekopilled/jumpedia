@@ -27,9 +27,9 @@ lazy from jumpedia.repositories.server import ServerRepository
 lazy from jumpedia.repositories.task import TaskRepository
 lazy from jumpedia.services.contexts.typing import (
     AnyServiceContextT,
-    GenericCommunityNameT,
+    GenericCommunityLookupT,
     GenericServiceContextT,
-    NoDefaultGenericListNameT,
+    NoDefaultGenericListLookupT,
     NoDefaultGenericUserLookupT,
 )
 lazy from jumpedia.services.internal.permission import PermissionService
@@ -128,32 +128,36 @@ class CommunityService[
     @t.overload
     def edit_default_selected_list(
         self,
-        community_name: GenericCommunityNameT[CtxCommunityNameT],
-        list_name: NoDefaultGenericListNameT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
+        list_lookup: NoDefaultGenericListLookupT[CtxListNameT],
     ) -> tuple[CommunityEntity, ListEntity]:
         pass
 
     @t.overload
     def edit_default_selected_list(
-        self, community_name: GenericCommunityNameT[CtxCommunityNameT], list_name: None
+        self,
+        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
+        list_lookup: None,
     ) -> tuple[CommunityEntity, None]:
         pass
 
     def edit_default_selected_list(
         self,
-        community_name: GenericCommunityNameT[CtxCommunityNameT],
-        list_name: NoDefaultGenericListNameT[CtxListNameT] | None,
+        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
+        list_lookup: NoDefaultGenericListLookupT[CtxListNameT] | None,
     ) -> tuple[CommunityEntity, ListEntity | None]:
-        user, community, member = self._ctx.user_community_member(
-            CTX_DEFAULT, community_name
+        actor_user, community, actor_member = self._ctx.user_community_member(
+            CTX_DEFAULT, community_lookup
         )
 
         self._permission_service.ensure_community_rank(
-            user, member, CommunityRank.ADMINISTRATOR
+            SameUserAndMember(actor_user, actor_member), CommunityRank.ADMINISTRATOR
         )
 
         lst = (
-            None if list_name is None else self._ctx.list(community, member, list_name)
+            None
+            if list_lookup is None
+            else self._ctx.list(community, actor_member, list_lookup)
         )
 
         self._community_repository.update_default_selected_list_id(
@@ -178,14 +182,14 @@ class CommunityPrepareService[
     _permission_service: PermissionService
 
     def delete(
-        self, community_name: GenericCommunityNameT[CtxCommunityNameT]
+        self, community_lookup: GenericCommunityLookupT[CtxCommunityNameT]
     ) -> tuple[PreparedDeleteCommunity, CommunityEntity]:
-        user, community, member = self._ctx.user_community_member(
-            CTX_DEFAULT, community_name
+        actor_user, community, actor_member = self._ctx.user_community_member(
+            CTX_DEFAULT, community_lookup
         )
 
         self._permission_service.ensure_community_rank(
-            user, member, CommunityRank.OWNER
+            SameUserAndMember(actor_user, actor_member), CommunityRank.OWNER
         )
 
         return PreparedDeleteCommunity(community.community_id), community
@@ -209,9 +213,9 @@ class CommunityQueryService[
     _task_repository: TaskRepository
 
     def get_info(
-        self, community_name: GenericCommunityNameT[CtxCommunityNameT]
+        self, community_lookup: GenericCommunityLookupT[CtxCommunityNameT]
     ) -> CommunityInfo:
-        community = self._ctx.community(community_name)
+        community = self._ctx.community(community_lookup)
 
         members = self._member_repository.get_all_by_community_id(
             community.community_id

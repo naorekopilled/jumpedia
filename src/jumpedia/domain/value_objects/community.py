@@ -65,7 +65,7 @@ class CommunityLimits:
                         )
 
     @cached_classproperty
-    def DEFAULT(cls) -> t.Self:
+    def DEFAULT(cls) -> CommunityLimits:
         cls = t.cast(type[t.Self], cls)
 
         return cls(

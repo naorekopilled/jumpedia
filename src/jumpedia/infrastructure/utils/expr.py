@@ -19,9 +19,9 @@ from string.templatelib import Interpolation, Template
 
 
 def validate_template_for_expr(
-    template: Template[t.Any],
+    template: Template[t.Any],  # ty: ignore[invalid-type-form]
     *,
-    lazy: bool,  # ty: ignore[invalid-type-form]
+    lazy: bool,  
 ) -> Interpolation[t.Any]:
     """Validate if a template has the right structure for expr functions.
 

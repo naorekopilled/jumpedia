@@ -297,7 +297,7 @@ class AttributeRepository(BaseRepository):
         # We use mariadbs order by which is made for this reason. Though not directly supported
         # by sqlalchemy, so we use raw sql
 
-        def column_name(t: Template[InstrumentedAttribute]) -> str:
+        def column_name(t: Template[InstrumentedAttribute]) -> str:  # ty: ignore[invalid-type-form]
             return expr.expr(t).rsplit(".", 1)[-1]
 
         position_name = column_name(t"{AttributeModel.position}")
