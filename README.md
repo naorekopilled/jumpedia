@@ -10,7 +10,7 @@ This README grows whenever we think of something worth documenting, so expect it
 
 # How To Run
 
-1. Install the uv package manager, ruff linter and ty type checker.
+1. Install the uv package manager and the ruff linter and ty type checker extensions.
 2. Open the Jumpedia folder in VSCode or your preferred IDE.
 3. Use the command `uv sync` to install all dependencies.
 4. At the root directory create the `.env` file with the same layout as in `.env.example` and fill out the fields.
