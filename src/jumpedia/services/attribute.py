@@ -37,6 +37,7 @@ from jumpedia.domain.value_objects.attribute import (
 from jumpedia.domain.value_objects.community import CommunityLimits
 from jumpedia.domain.value_objects.field_slot import FieldSlotStr
 from jumpedia.domain.value_objects.index import Index
+from jumpedia.domain.value_objects.member import SameUserAndMember
 from jumpedia.domain.value_objects.position import Position
 from jumpedia.repositories.dtos.attribute import AttributeAliasInsert, AttributeInsert
 from jumpedia.repositories.dtos.field_slot import FieldSlotInsert
@@ -66,13 +67,13 @@ logger = logging.getLogger(__name__)
 @dataclass(frozen=True, slots=True, eq=False)
 class AttributeService[
     CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
+    CtxCommunityLookupT,
+    CtxListLookupT,
 ]:
     _ctx: GenericServiceContextT[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
 
     _attribute_repository: AttributeRepository
@@ -88,8 +89,8 @@ class AttributeService[
 
     def create[T: AnyAttributeTypeT](
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: NoDefaultGenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: NoDefaultGenericListLookupT[CtxListLookupT],
         name: AttributeSynStr,
         type: T,
         field_config: AttributeFieldConfig,
@@ -152,8 +153,8 @@ class AttributeService[
 
     def edit_name(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: NoDefaultGenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: NoDefaultGenericListLookupT[CtxListLookupT],
         current_name: AttributeSynStr,
         new_name: AttributeSynStr,
     ) -> AttributeSynStr:
@@ -193,8 +194,8 @@ class AttributeService[
 
     def edit_aliases(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: NoDefaultGenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: NoDefaultGenericListLookupT[CtxListLookupT],
         name: AttributeSynStr,
         new_aliases: tuple[AttributeSynStr, ...],
         edit_mode: AliasEditMode,
@@ -261,8 +262,8 @@ class AttributeService[
 
     def edit_min_and_max_slot_count(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: NoDefaultGenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: NoDefaultGenericListLookupT[CtxListLookupT],
         name: AttributeSynStr,
         min_slot_count: int,
         max_slot_count: int,
@@ -359,8 +360,8 @@ class AttributeService[
 
     def edit_position_order(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: NoDefaultGenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: NoDefaultGenericListLookupT[CtxListLookupT],
         ordered_names: tuple[AttributeSynStr, ...],
     ) -> ListEntity:
         actor_user, _, actor_member, lst = self._ctx.user_community_member_list(
@@ -403,8 +404,8 @@ class AttributeService[
 
     def edit_collection(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: NoDefaultGenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: NoDefaultGenericListLookupT[CtxListLookupT],
         name: AttributeSynStr,
         new_collection: AbstractCollectionT,
         edit_mode: CollectionEditMode,
@@ -563,13 +564,13 @@ class AttributeService[
 @dataclass(frozen=True, slots=True, eq=False)
 class AttributePrepareService[
     CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
+    CtxCommunityLookupT,
+    CtxListLookupT,
 ]:
     _ctx: GenericServiceContextT[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
 
     _attribute_access_service: AttributeAccessService
@@ -577,8 +578,8 @@ class AttributePrepareService[
 
     def delete(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: NoDefaultGenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: NoDefaultGenericListLookupT[CtxListLookupT],
         name: AttributeSynStr,
     ) -> tuple[PreparedDeleteAttribute, ListEntity, AttributeEntity]:
         actor_user, _, actor_member, lst = self._ctx.user_community_member_list(
@@ -604,13 +605,13 @@ class AttributePrepareService[
 @dataclass(frozen=True, slots=True, eq=False)
 class AttributeQueryService[
     CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
+    CtxCommunityLookupT,
+    CtxListLookupT,
 ]:
     _ctx: GenericServiceContextT[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
 
     _attribute_repository: AttributeRepository
@@ -620,8 +621,8 @@ class AttributeQueryService[
 
     def get_info(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: GenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: GenericListLookupT[CtxListLookupT],
         syn: AttributeSynStr,
     ) -> AttributeInfo:
         _, _, _, lst = self._ctx.user_community_member_list(
@@ -641,8 +642,8 @@ class AttributeQueryService[
 
     def get_summaries(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: GenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: GenericListLookupT[CtxListLookupT],
     ) -> tuple[AttributeSummary, ...]:
         ATTRIBUTE_TYPES: t.Final = AttributeType.ALL
         ATTRIBUTE_KINDS: t.Final = AttributeKind.ALL

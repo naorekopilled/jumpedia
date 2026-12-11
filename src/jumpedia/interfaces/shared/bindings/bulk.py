@@ -1,5 +1,5 @@
 import typing as t
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 import discord
 
@@ -69,8 +69,10 @@ async def _lines(
 
     try:
         text = await attachment.text(file)
-    except (FileTooBig, FileNotUtf8) as e:
-        raise replace(e, option_name=option_name) from e
+    except FileTooBig as e:
+        raise FileTooBig(e.size, e.limit, option_name) from e
+    except FileNotUtf8:
+        raise FileNotUtf8(option_name)
 
     lines = text.splitlines()
     count: int = 0 if like is None else len(like.values)

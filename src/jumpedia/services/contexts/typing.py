@@ -12,6 +12,7 @@ from jumpedia.domain.typing.member import ActorMemberEntity
 from jumpedia.domain.typing.server import ServerID
 from jumpedia.domain.typing.user import ActorUserEntity
 from jumpedia.services.contexts.containers import (
+    UserCommunity,
     UserCommunityMember,
     UserCommunityMemberList,
 )
@@ -174,6 +175,25 @@ class ListServiceContextT[
     ) -> ListEntity | None: ...
 
 
+class UserCommunityServiceContextT[
+    UserLookupT,
+    CommunityNameT,
+](t.Protocol):
+    @t.overload
+    def user_community(
+        self,
+        user_lookup: CTX_DEFAULT,
+        community_lookup: GenericCommunityLookupT[CommunityNameT],
+    ) -> UserCommunity[ActorUserEntity]: ...
+
+    @t.overload
+    def user_community(
+        self,
+        user_lookup: GenericUserLookupT[UserLookupT],
+        community_lookup: GenericCommunityLookupT[CommunityNameT],
+    ) -> UserCommunity[UserEntity]: ...
+
+
 class UserCommunityMemberServiceContextT[
     UserLookupT,
     CommunityNameT,
@@ -224,6 +244,7 @@ class GenericServiceContextT[
     CommunityServiceContextT[CommunityNameT],
     MemberServiceContextT,
     ListServiceContextT[ListNameT],
+    UserCommunityServiceContextT[UserLookupT, CommunityNameT],
     UserCommunityMemberServiceContextT[UserLookupT, CommunityNameT],
     UserCommunityMemberListServiceContextT[
         UserLookupT,

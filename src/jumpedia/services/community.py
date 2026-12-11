@@ -11,6 +11,7 @@ from jumpedia.domain.errors.business import (
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.domain.value_objects.community import CommunityLimits, CommunityNameStr
 from jumpedia.domain.value_objects.list import ListNameStr
+from jumpedia.domain.value_objects.member import SameUserAndMember
 from jumpedia.repositories.dtos.community import CommunityInsert
 from jumpedia.services.contexts.api import ApiServiceContext
 from jumpedia.services.contexts.discord import DiscordServiceContext
@@ -40,13 +41,13 @@ lazy from jumpedia.services.member import MemberExistenceService
 @dataclass(frozen=True, slots=True, eq=False)
 class CommunityService[
     CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
+    CtxCommunityLookupT,
+    CtxListLookupT,
 ]:
     _ctx: GenericServiceContextT[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
 
     _community_repository: CommunityRepository
@@ -54,8 +55,8 @@ class CommunityService[
 
     _list_service: ListService[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
     _member_existence_service: MemberExistenceService
     _permission_service: PermissionService
@@ -128,23 +129,23 @@ class CommunityService[
     @t.overload
     def edit_default_selected_list(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: NoDefaultGenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: NoDefaultGenericListLookupT[CtxListLookupT],
     ) -> tuple[CommunityEntity, ListEntity]:
         pass
 
     @t.overload
     def edit_default_selected_list(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
         list_lookup: None,
     ) -> tuple[CommunityEntity, None]:
         pass
 
     def edit_default_selected_list(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: NoDefaultGenericListLookupT[CtxListNameT] | None,
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: NoDefaultGenericListLookupT[CtxListLookupT] | None,
     ) -> tuple[CommunityEntity, ListEntity | None]:
         actor_user, community, actor_member = self._ctx.user_community_member(
             CTX_DEFAULT, community_lookup
@@ -170,19 +171,19 @@ class CommunityService[
 @dataclass(frozen=True, slots=True, eq=False)
 class CommunityPrepareService[
     CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
+    CtxCommunityLookupT,
+    CtxListLookupT,
 ]:
     _ctx: GenericServiceContextT[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
 
     _permission_service: PermissionService
 
     def delete(
-        self, community_lookup: GenericCommunityLookupT[CtxCommunityNameT]
+        self, community_lookup: GenericCommunityLookupT[CtxCommunityLookupT]
     ) -> tuple[PreparedDeleteCommunity, CommunityEntity]:
         actor_user, community, actor_member = self._ctx.user_community_member(
             CTX_DEFAULT, community_lookup
@@ -198,13 +199,13 @@ class CommunityPrepareService[
 @dataclass(frozen=True, slots=True, eq=False)
 class CommunityQueryService[
     CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
+    CtxCommunityLookupT,
+    CtxListLookupT,
 ]:
     _ctx: GenericServiceContextT[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
 
     _community_repository: CommunityRepository
@@ -213,7 +214,7 @@ class CommunityQueryService[
     _task_repository: TaskRepository
 
     def get_info(
-        self, community_lookup: GenericCommunityLookupT[CtxCommunityNameT]
+        self, community_lookup: GenericCommunityLookupT[CtxCommunityLookupT]
     ) -> CommunityInfo:
         community = self._ctx.community(community_lookup)
 

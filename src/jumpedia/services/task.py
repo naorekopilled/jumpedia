@@ -1,5 +1,5 @@
 import typing as t
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from jumpedia.domain.entities.attribute import AttributeEntity
 from jumpedia.domain.entities.community import CommunityEntity
@@ -71,13 +71,13 @@ lazy from jumpedia.services.list import ListAccessService
 @dataclass(frozen=True, slots=True, eq=False)
 class TaskService[
     CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
+    CtxCommunityLookupT,
+    CtxListLookupT,
 ]:
     _ctx: GenericServiceContextT[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
     _attribute_repository: AttributeRepository
     _collection_entry_repository: CollectionEntryRepository
@@ -90,8 +90,8 @@ class TaskService[
 
     def create(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: NoDefaultGenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: NoDefaultGenericListLookupT[CtxListLookupT],
         name: FieldSlotStr,
         aliases: t.Sequence[FieldSlotStr],
         field_mapping: RawFieldMappingT,
@@ -172,8 +172,8 @@ class TaskService[
 
     def edit_name(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: NoDefaultGenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: NoDefaultGenericListLookupT[CtxListLookupT],
         current_name: FieldSlotStr,
         new_name: FieldSlotStr,
     ) -> FieldSlotStr:
@@ -201,8 +201,8 @@ class TaskService[
 
     def edit_aliases(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: NoDefaultGenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: NoDefaultGenericListLookupT[CtxListLookupT],
         name: FieldSlotStr,
         new_aliases: tuple[FieldSlotStr, ...],
         edit_mode: AliasEditMode,
@@ -244,8 +244,8 @@ class TaskService[
 
     def edit_field_mapping(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: NoDefaultGenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: NoDefaultGenericListLookupT[CtxListLookupT],
         name: FieldSlotStr,
         new_field_mapping: RawFieldMappingT,
         edit_mode: FieldMappingEditMode,
@@ -369,13 +369,13 @@ class TaskService[
 @dataclass(frozen=True, slots=True, eq=False)
 class TaskPrepareService[
     CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
+    CtxCommunityLookupT,
+    CtxListLookupT,
 ]:
     _ctx: GenericServiceContextT[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
 
     _attribute_repository: AttributeRepository
@@ -386,20 +386,20 @@ class TaskPrepareService[
     _field_mapping_build_service: FieldMappingBuildService
     _list_access_service: ListAccessService[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
     _permission_service: PermissionService
     _task_access_service: TaskAccessService[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
 
     def delete(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: NoDefaultGenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: NoDefaultGenericListLookupT[CtxListLookupT],
         name: FieldSlotStr,
     ) -> tuple[PreparedDeleteTask, ListEntity, TaskEntity]:
         actor_user, _, actor_member, lst = self._ctx.user_community_member_list(
@@ -421,11 +421,11 @@ class TaskPrepareService[
 
     def bulk_create(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
         lines: t.Sequence[
             BulkLine[
                 FieldSlotStr,
-                NoDefaultGenericListLookupT[CtxListNameT],
+                NoDefaultGenericListLookupT[CtxListLookupT],
                 tuple[FieldSlotStr, ...],
                 RawFieldMappingT,
             ]
@@ -500,10 +500,10 @@ class TaskPrepareService[
 
     def bulk_edit_name(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
         lines: t.Sequence[
             BulkLine[
-                FieldSlotStr, FieldSlotStr, NoDefaultGenericListLookupT[CtxListNameT]
+                FieldSlotStr, FieldSlotStr, NoDefaultGenericListLookupT[CtxListLookupT]
             ]
         ],
     ) -> PreparedBulkEditTaskNames:
@@ -553,7 +553,9 @@ class TaskPrepareService[
                 # The old name stays taken, as all names are written at once and the
                 # database could otherwise see the same name twice in between.
                 list_syn_to_task_id[new_name] = task.task_id
-                list_id_to_task[task.task_id] = replace(task, name=new_name)
+                list_id_to_task[task.task_id] = TaskEntity(
+                    task.key, task.list_id, new_name, task.created_at
+                )
 
                 task_id_to_new_name[task.task_id] = new_name
 
@@ -561,13 +563,13 @@ class TaskPrepareService[
 
     def bulk_edit_aliases(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
         edit_mode: AliasEditMode,
         lines: t.Sequence[
             BulkLine[
                 FieldSlotStr,
                 tuple[FieldSlotStr, ...],
-                NoDefaultGenericListLookupT[CtxListNameT],
+                NoDefaultGenericListLookupT[CtxListLookupT],
             ]
         ],
     ) -> PreparedBulkEditTaskAliases:
@@ -628,12 +630,12 @@ class TaskPrepareService[
 
     def bulk_edit_field_mapping(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
         edit_mode: FieldMappingEditMode,
         lines: t.Sequence[
             BulkLine[
                 FieldSlotStr,
-                NoDefaultGenericListLookupT[CtxListNameT],
+                NoDefaultGenericListLookupT[CtxListLookupT],
                 RawFieldMappingT,
             ]
         ],
@@ -706,11 +708,13 @@ class TaskPrepareService[
 
     def _get_lists_if_permitted(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookups: t.Collection[GenericListLookupT[CtxListNameT]],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookups: t.Collection[GenericListLookupT[CtxListLookupT]],
         required_community_rank: CommunityRank,
     ) -> tuple[
-        CommunityEntity, dict[GenericListLookupT[CtxListNameT], ListEntity], set[ListID]
+        CommunityEntity,
+        dict[GenericListLookupT[CtxListLookupT], ListEntity],
+        set[ListID],
     ]:
         """Every list named in the files, after checking the rank the command needs."""
 
@@ -732,20 +736,20 @@ class TaskPrepareService[
 @dataclass(frozen=True, slots=True, eq=False)
 class TaskQueryService[
     CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
+    CtxCommunityLookupT,
+    CtxListLookupT,
 ]:
     _field_mapping_service: FieldMappingService[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
 
     def get_info(
         self,
         syn: FieldSlotStr,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: GenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: GenericListLookupT[CtxListLookupT],
     ) -> TaskInfo:
         return self._field_mapping_service.get_info(syn, community_lookup, list_lookup)
 
@@ -754,8 +758,8 @@ class TaskQueryService[
         filter: FilterT | None,
         sort: t.Sequence[tuple[AttributeSynStr, bool]],
         yield_: t.Sequence[AttributeSynStr],
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: GenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: GenericListLookupT[CtxListLookupT],
     ) -> frozendict[
         AttributeEntity[TaskAttributeTypeT],
         tuple[tuple[SlotTypeT, ...], ...],
@@ -768,8 +772,8 @@ class TaskQueryService[
 @dataclass(frozen=True, slots=True, eq=False)
 class TaskAccessService[
     CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
+    CtxCommunityLookupT,
+    CtxListLookupT,
 ]:
     _task_repository: TaskRepository
 

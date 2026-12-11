@@ -17,13 +17,13 @@ lazy from jumpedia.services.internal.permission import (
 @dataclass(frozen=True, slots=True, eq=False)
 class ServerService[
     CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
+    CtxCommunityLookupT,
+    CtxListLookupT,
 ]:
     _ctx: GenericServerServiceContextT[
         CtxUserLookupT,
-        CtxCommunityNameT | CTX_DEFAULT,
-        CtxListNameT,
+        CtxCommunityLookupT | CTX_DEFAULT,
+        CtxListLookupT,
     ]
 
     _server_repository: ServerRepository
@@ -31,7 +31,7 @@ class ServerService[
     _server_permission_service: ServerPermissionService
 
     def link(
-        self, community_lookup: NoDefaultGenericCommunityLookupT[CtxCommunityNameT]
+        self, community_lookup: NoDefaultGenericCommunityLookupT[CtxCommunityLookupT]
     ) -> CommunityEntity:
         self._server_permission_service.ensure_server_rank(
             self._ctx.user(CTX_DEFAULT),

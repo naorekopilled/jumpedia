@@ -7,6 +7,7 @@ from jumpedia.domain.entities.list import ListEntity
 from jumpedia.domain.entities.member import MemberEntity
 from jumpedia.domain.entities.member_task import MemberTaskEntity
 from jumpedia.domain.entities.task import TaskEntity
+from jumpedia.domain.entities.user import UserEntity
 from jumpedia.domain.enums.attribute import AttributeKind, AttributeType
 from jumpedia.domain.enums.concept import Concept
 from jumpedia.domain.enums.edit_mode import FieldMappingEditMode
@@ -68,13 +69,13 @@ lazy from jumpedia.services.task import TaskAccessService
 @dataclass(frozen=True, slots=True, eq=False)
 class MemberTaskService[
     CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
+    CtxCommunityLookupT,
+    CtxListLookupT,
 ]:
     _ctx: GenericServiceContextT[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
 
     _attribute_repository: AttributeRepository
@@ -86,35 +87,41 @@ class MemberTaskService[
     _member_access_service: MemberAccessService
     _task_access_service: TaskAccessService[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
 
     def give_to_user(
         self,
         user_lookup: GenericUserLookupT[CtxUserLookupT],
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: GenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: GenericListLookupT[CtxListLookupT],
         task_syn: FieldSlotStr,
         user_field_mapping: RawFieldMappingT,
-    ) -> tuple[MemberEntity, TaskEntity]:
+    ) -> tuple[SameUserAndMember, TaskEntity]:
         _, community, actor_member, lst = self._ctx.user_community_member_list(
             CTX_DEFAULT, community_lookup, list_lookup
         )
 
-        target_member = self._member_access_service.get_target_user_member_if_actor_member_is_permitted_to_act_for_others(
-            user_lookup, community
-        )
+        target_user = self._ctx.user(user_lookup)
 
         del user_lookup
+
+        target_member = self._member_access_service.get_target_member_if_actor_member_is_permitted_to_act_for_others(
+            target_user, community
+        )
+
+        target_user_member = SameUserAndMember(target_user, target_member)
+
+        del target_user, target_member
 
         task = self._task_access_service.get_by_list_and_syn_or_raise(lst, task_syn)
 
         _ensure_not_given(
-            target_member,
+            target_user_member,
             task,
             self._member_task_repository.get_by_member_id_and_task_id(
-                target_member.member_id, task.task_id
+                target_user_member.member.member_id, task.task_id
             )
             is not None,
         )
@@ -137,7 +144,7 @@ class MemberTaskService[
 
         member_task = self._member_task_repository.create(
             MemberTaskInsert(
-                target_member.member_id,
+                target_user_member.member.member_id,
                 task.list_id,
                 task.task_id,
                 actor_member.member_id,
@@ -161,64 +168,75 @@ class MemberTaskService[
             if inserts:
                 self._member_field_slot_repository.create_many(inserts)
 
-        return target_member, task
+        return target_user_member, task
 
     def take_from_user(
         self,
         user_lookup: GenericUserLookupT[CtxUserLookupT],
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: GenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: GenericListLookupT[CtxListLookupT],
         task_syn: FieldSlotStr,
-    ) -> tuple[MemberEntity, TaskEntity]:
+    ) -> tuple[SameUserAndMember, TaskEntity]:
         _, community, _, lst = self._ctx.user_community_member_list(
             CTX_DEFAULT, community_lookup, list_lookup
         )
 
-        target_member = self._member_access_service.get_target_user_member_if_actor_member_is_permitted_to_act_for_others(
-            user_lookup,
+        target_user = self._ctx.user(user_lookup)
+
+        del user_lookup
+
+        target_member = self._member_access_service.get_target_member_if_actor_member_is_permitted_to_act_for_others(
+            target_user,
             community,
         )
 
-        del user_lookup
+        target_user_member = SameUserAndMember(target_user, target_member)
+
+        del target_user, target_member
 
         task = self._task_access_service.get_by_list_and_syn_or_raise(lst, task_syn)
 
         member_task = _ensure_given(
-            target_member,
+            target_user_member,
             self._member_task_repository.get_by_member_id_and_task_id(
-                target_member.member_id, task.task_id
+                target_user_member.member.member_id, task.task_id
             ),
         )
 
         self._member_task_repository.delete(member_task.member_task_id)
 
-        return target_member, task
+        return target_user_member, task
 
     def edit_member_field_mapping(
         self,
         user_lookup: GenericUserLookupT[CtxUserLookupT],
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: GenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: GenericListLookupT[CtxListLookupT],
         task_syn: FieldSlotStr,
         new_member_field_mapping: RawFieldMappingT,
         edit_mode: FieldMappingEditMode,
-    ) -> tuple[MemberEntity, TaskEntity]:
+    ) -> tuple[SameUserAndMember, TaskEntity]:
         _, community, _, lst = self._ctx.user_community_member_list(
             CTX_DEFAULT, community_lookup, list_lookup
         )
+        target_user = self._ctx.user(user_lookup)
 
-        target_member = self._member_access_service.get_target_user_member_if_actor_member_is_permitted_to_act_for_others(
-            user_lookup, community
+        target_member = self._member_access_service.get_target_member_if_actor_member_is_permitted_to_act_for_others(
+            target_user, community
         )
+
+        target_user_member = SameUserAndMember(target_user, target_member)
+
+        del target_user, target_member
 
         del user_lookup
 
         task = self._task_access_service.get_by_list_and_syn_or_raise(lst, task_syn)
 
         member_task = _ensure_given(
-            target_member,
+            target_user_member,
             self._member_task_repository.get_by_member_id_and_task_id(
-                target_member.member_id, task.task_id
+                target_user_member.member.member_id, task.task_id
             ),
         )
 
@@ -237,7 +255,7 @@ class MemberTaskService[
             edit_mode,
             self._field_mapping_build_service.by_attribute(
                 self._member_field_slot_repository.get_field_mapping_by_member_id_and_task_id(
-                    target_member.member_id, task.task_id
+                    target_user_member.member.member_id, task.task_id
                 ),
                 syn_to_attr,
             ),
@@ -259,7 +277,7 @@ class MemberTaskService[
             ),
         )
 
-        return target_member, task
+        return target_user_member, task
 
     # --- Bulk --- #
     # Writes what MemberTaskPrepareService verified, in a few batched calls.
@@ -312,13 +330,13 @@ class MemberTaskService[
 @dataclass(frozen=True, slots=True, eq=False)
 class MemberTaskPrepareService[
     CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
+    CtxCommunityLookupT,
+    CtxListLookupT,
 ]:
     _ctx: GenericServiceContextT[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
 
     _attribute_repository: AttributeRepository
@@ -330,18 +348,18 @@ class MemberTaskPrepareService[
     _field_mapping_build_service: FieldMappingBuildService
     _list_access_service: ListAccessService[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
     _member_access_service: MemberAccessService[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
     _task_access_service: TaskAccessService[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
 
     # --- Bulk --- #
@@ -353,22 +371,20 @@ class MemberTaskPrepareService[
     def bulk_give_to_user(
         self,
         user_lookup: GenericUserLookupT[CtxUserLookupT],
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
         lines: t.Sequence[
-            BulkLine[FieldSlotStr, RawFieldMappingT, GenericListLookupT[CtxListNameT]]
+            BulkLine[FieldSlotStr, RawFieldMappingT, GenericListLookupT[CtxListLookupT]]
         ],
-    ) -> tuple[PreparedBulkGiveTasks, MemberEntity]:
+    ) -> tuple[PreparedBulkGiveTasks, SameUserAndMember]:
+        # --- Get Data --- #
+        actor_member, target_user_member, lists, list_ids = (
+            self._get_target_user_member_and_lists_if_permitted(
+                user_lookup, community_lookup, {line.value[2] for line in lines}
+            )
+        )
+
         ATTRIBUTE_TYPES: t.Final = AttributeType.USER.as_set()
         ATTRIBUTE_KINDS: t.Final = AttributeKind.NONE_KINDED
-
-        _, community, actor_member = self._ctx.user_community_member(
-            CTX_DEFAULT, community_lookup
-        )
-
-        # --- Get Data --- #
-        target_member, lists, list_ids = self._get_lists_if_permitted(
-            user_lookup, community, actor_member, {line.value[2] for line in lines}
-        )
 
         syn_to_task = self._task_repository.get_syn_to_task_by_list_ids(list_ids)
         syn_to_attr = self._attribute_repository.get_syn_to_attribute_by_list_ids(
@@ -382,7 +398,7 @@ class MemberTaskPrepareService[
         owned_task_ids: set[TaskID] = {
             task.task_id
             for task in self._member_task_repository.get_member_tasks_and_tasks_by_list_ids_and_member_id(
-                list_ids, target_member.member_id
+                list_ids, target_user_member.member.member_id
             ).values()
         }
         # The tasks of earlier lines
@@ -405,7 +421,9 @@ class MemberTaskPrepareService[
                 if task.task_id in given_task_ids:
                     raise SynsNotUnique(Concept.TASK, task_syn)
 
-                _ensure_not_given(target_member, task, task.task_id in owned_task_ids)
+                _ensure_not_given(
+                    target_user_member, task, task.task_id in owned_task_ids
+                )
 
                 given_task_ids.add(task.task_id)
 
@@ -419,30 +437,30 @@ class MemberTaskPrepareService[
 
         return (
             PreparedBulkGiveTasks(
-                target_member.member_id, actor_member.member_id, tuple(verified)
+                target_user_member.member.member_id,
+                actor_member.member_id,
+                tuple(verified),
             ),
-            target_member,
+            target_user_member,
         )
 
     def bulk_take_from_user(
         self,
         user_lookup: GenericUserLookupT[CtxUserLookupT],
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        lines: t.Sequence[BulkLine[FieldSlotStr, GenericListLookupT[CtxListNameT]]],
-    ) -> tuple[PreparedBulkTakeTasks, MemberEntity]:
-        _, community, actor_member = self._ctx.user_community_member(
-            CTX_DEFAULT, community_lookup
-        )
-
-        target_member, lists, list_ids = self._get_lists_if_permitted(
-            user_lookup, community, actor_member, {line.value[1] for line in lines}
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        lines: t.Sequence[BulkLine[FieldSlotStr, GenericListLookupT[CtxListLookupT]]],
+    ) -> tuple[PreparedBulkTakeTasks, SameUserAndMember]:
+        _, target_user_member, lists, list_ids = (
+            self._get_target_user_member_and_lists_if_permitted(
+                user_lookup, community_lookup, {line.value[1] for line in lines}
+            )
         )
 
         syn_to_task = self._task_repository.get_syn_to_task_by_list_ids(list_ids)
         task_id_to_member_task: dict[TaskID, MemberTaskEntity] = {
             task.task_id: member_task
             for member_task, task in self._member_task_repository.get_member_tasks_and_tasks_by_list_ids_and_member_id(
-                list_ids, target_member.member_id
+                list_ids, target_user_member.member.member_id
             ).items()
         }
 
@@ -467,7 +485,7 @@ class MemberTaskPrepareService[
                 taken_task_ids.add(task.task_id)
                 to_delete.append(
                     _ensure_given(
-                        target_member, task_id_to_member_task.get(task.task_id)
+                        target_user_member, task_id_to_member_task.get(task.task_id)
                     )
                 )
 
@@ -475,29 +493,26 @@ class MemberTaskPrepareService[
             PreparedBulkTakeTasks(
                 tuple(member_task.member_task_id for member_task in to_delete)
             ),
-            target_member,
+            target_user_member,
         )
 
     def bulk_edit_member_field_mapping(
         self,
         user_lookup: GenericUserLookupT[CtxUserLookupT],
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
         edit_mode: FieldMappingEditMode,
         lines: t.Sequence[
-            BulkLine[FieldSlotStr, RawFieldMappingT, GenericListLookupT[CtxListNameT]]
+            BulkLine[FieldSlotStr, RawFieldMappingT, GenericListLookupT[CtxListLookupT]]
         ],
-    ) -> tuple[PreparedBulkEditMemberFieldMappings, MemberEntity]:
+    ) -> tuple[PreparedBulkEditMemberFieldMappings, SameUserAndMember]:
+        _, target_user_member, lists, list_ids = (
+            self._get_target_user_member_and_lists_if_permitted(
+                user_lookup, community_lookup, {line.value[2] for line in lines}
+            )
+        )
+
         ATTRIBUTE_TYPES: t.Final = AttributeType.USER.as_set()
         ATTRIBUTE_KINDS: t.Final = AttributeKind.NONE_KINDED
-
-        _, community, actor_member = self._ctx.user_community_member(
-            CTX_DEFAULT, community_lookup
-        )
-
-        # --- Get Data --- #
-        target_member, lists, list_ids = self._get_lists_if_permitted(
-            user_lookup, community, actor_member, {line.value[2] for line in lines}
-        )
 
         syn_to_task = self._task_repository.get_syn_to_task_by_list_ids(list_ids)
         syn_to_attr = self._attribute_repository.get_syn_to_attribute_by_list_ids(
@@ -511,11 +526,11 @@ class MemberTaskPrepareService[
         task_id_to_member_task: dict[TaskID, MemberTaskEntity] = {
             task.task_id: member_task
             for member_task, task in self._member_task_repository.get_member_tasks_and_tasks_by_list_ids_and_member_id(
-                list_ids, target_member.member_id
+                list_ids, target_user_member.member.member_id
             ).items()
         }
         saved_mfm = self._member_field_slot_repository.get_grouped_field_mapping_by_member_id_and_list_ids(
-            target_member.member_id, list_ids
+            target_user_member.member.member_id, list_ids
         )
 
         # A task on more than one line gets the edits of all its lines.
@@ -538,7 +553,7 @@ class MemberTaskPrepareService[
                 )
 
                 member_task = _ensure_given(
-                    target_member, task_id_to_member_task.get(task.task_id)
+                    target_user_member, task_id_to_member_task.get(task.task_id)
                 )
 
                 current_mfm = (
@@ -567,34 +582,47 @@ class MemberTaskPrepareService[
                     for task_id, member_task in edited.items()
                 )
             ),
-            target_member,
+            target_user_member,
         )
 
-    def _get_lists_if_permitted(
+    def _get_target_user_member_and_lists_if_permitted(
         self,
         user_lookup: GenericUserLookupT[CtxUserLookupT],
-        community: CommunityEntity,
-        actor_member: ActorMemberEntity,
-        list_names: t.Collection[GenericListLookupT[CtxListNameT]],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_names: t.Collection[GenericListLookupT[CtxListLookupT]],
     ) -> tuple[
-        MemberEntity,
-        dict[GenericListLookupT[CtxListNameT], ListEntity],
+        ActorMemberEntity,
+        SameUserAndMember,
+        dict[GenericListLookupT[CtxListLookupT], ListEntity],
         set[ListID],
     ]:
         """Every list named in the files, the member using the command and the member
         the files are for.
         """
 
+        _, community, actor_member = self._ctx.user_community_member(
+            CTX_DEFAULT, community_lookup
+        )
+
+        target_user = self._ctx.user(user_lookup)
+
+        del user_lookup
+
+        target_member = self._member_access_service.get_target_member_if_actor_member_is_permitted_to_act_for_others(
+            target_user, community
+        )
+
+        target_user_member = SameUserAndMember(target_user, target_member)
+
+        del target_user, target_member
+
         lists = self._list_access_service.get_many_strict(
             community, actor_member, list_names
         )
 
-        target_member = self._member_access_service.get_target_user_member_if_actor_member_is_permitted_to_act_for_others(
-            user_lookup, community
-        )
-
         return (
-            target_member,
+            actor_member,
+            target_user_member,
             lists,
             {lst.list_id for lst in lists.values()},
         )
@@ -603,20 +631,20 @@ class MemberTaskPrepareService[
 @dataclass(frozen=True, slots=True, eq=False)
 class MemberTaskQueryService[
     CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
+    CtxCommunityLookupT,
+    CtxListLookupT,
 ]:
     _field_mapping_service: FieldMappingService[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
 
     def get_info(
         self,
         user_lookup: GenericUserLookupT[CtxUserLookupT],
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: GenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: GenericListLookupT[CtxListLookupT],
         task_syn: FieldSlotStr,
     ) -> MemberTaskInfo:
         return self._field_mapping_service.get_info(
@@ -626,8 +654,8 @@ class MemberTaskQueryService[
     def get_summaries(
         self,
         user_lookup: GenericUserLookupT[CtxUserLookupT],
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: GenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: GenericListLookupT[CtxListLookupT],
         filter: FilterT | None,
         sort: t.Sequence[tuple[AttributeSynStr, bool]],
         yield_: t.Sequence[AttributeSynStr],
@@ -642,8 +670,8 @@ class MemberTaskQueryService[
     def get_summaries_missing(
         self,
         user_lookup: GenericUserLookupT[CtxUserLookupT],
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        list_lookup: GenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: GenericListLookupT[CtxListLookupT],
         filter: FilterT | None,
         sort: t.Sequence[tuple[AttributeSynStr, bool]],
         yield_: t.Sequence[AttributeSynStr],
@@ -659,33 +687,31 @@ class MemberTaskQueryService[
 @dataclass(frozen=True, slots=True, eq=False)
 class MemberTaskAccessService[
     CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
+    CtxCommunityLookupT,
+    CtxListLookupT,
 ]:
     _ctx: GenericServiceContextT[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
 
     _member_task_repository: MemberTaskRepository
 
     def get_member_task_or_raise(
         self,
-        user_lookup: GenericUserLookupT[CtxUserLookupT],
+        user: UserEntity,
         community: CommunityEntity,
         task_id: TaskID,
     ) -> tuple[MemberEntity, MemberTaskEntity]:
-        member = self._ctx.member(user_lookup, community)
+        member = self._ctx.member(user, community)
 
         member_task = self._member_task_repository.get_by_member_id_and_task_id(
             member.member_id, task_id
         )
 
         if member_task is None:
-            raise MemberDoesNotHaveTask(
-                SameUserAndMember(self._ctx.user(user_lookup), member)
-            )
+            raise MemberDoesNotHaveTask(SameUserAndMember(user, member))
 
         return member, member_task
 
@@ -700,11 +726,11 @@ def _ensure_not_given(
 
 
 def _ensure_given(
-    target_member: SameUserAndMember, member_task: MemberTaskEntity | None
+    target_user_member: SameUserAndMember, member_task: MemberTaskEntity | None
 ) -> MemberTaskEntity:
     """Ensure a user does have a task, otherwise raise."""
 
     if member_task is None:
-        raise MemberDoesNotHaveTask(target_member)
+        raise MemberDoesNotHaveTask(target_user_member)
 
     return member_task

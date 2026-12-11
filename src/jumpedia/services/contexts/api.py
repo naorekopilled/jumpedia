@@ -21,6 +21,7 @@ from jumpedia.repositories.list import ListRepository
 from jumpedia.repositories.member import MemberRepository
 from jumpedia.repositories.user import UserRepository
 from jumpedia.services.contexts.containers import (
+    UserCommunity,
     UserCommunityMember,
     UserCommunityMemberList,
 )
@@ -271,6 +272,29 @@ class ApiServiceContext:
     # -- conveniences (never optional, everything raises) -------------------
 
     @t.overload
+    def user_community(
+        self,
+        user_lookup: CTX_DEFAULT,
+        community_lookup: ApiCommunityLookupT,
+    ) -> UserCommunity[ActorUserEntity]: ...
+
+    @t.overload
+    def user_community(
+        self,
+        user_lookup: ApiUserLookupT,
+        community_lookup: ApiCommunityLookupT,
+    ) -> UserCommunity[UserEntity]: ...
+
+    def user_community(
+        self,
+        user_lookup: ApiUserLookupT,
+        community_lookup: ApiCommunityLookupT,
+    ) -> UserCommunity[UserEntity]:
+        user = self.user(user_lookup)
+        community = self.community(community_lookup)
+        return UserCommunity(user, community)
+
+    @t.overload
     def user_community_member(
         self,
         user_lookup: CTX_DEFAULT,
@@ -289,8 +313,7 @@ class ApiServiceContext:
         user_lookup: ApiUserLookupT,
         community_lookup: ApiCommunityLookupT,
     ) -> UserCommunityMember[UserEntity, MemberEntity]:
-        user = self.user(user_lookup)
-        community = self.community(community_lookup)
+        user, community = self.user_community(user_lookup, community_lookup)
         member = self.member(user, community)
         return UserCommunityMember(user, community, member)
 

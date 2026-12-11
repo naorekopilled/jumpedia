@@ -6,6 +6,13 @@ from jumpedia.domain.entities.member import MemberEntity
 from jumpedia.domain.entities.user import UserEntity
 
 
+class UserCommunity[
+    UserT: UserEntity = UserEntity,
+](t.NamedTuple):
+    user: UserT
+    community: CommunityEntity
+
+
 class UserCommunityMember[
     UserT: UserEntity = UserEntity,
     MemberT: MemberEntity = MemberEntity,

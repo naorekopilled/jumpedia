@@ -40,6 +40,6 @@ class CommunityRankEdited:
 
 @dataclass(frozen=True, slots=True)
 class SelectedListEdited:
-    before: MemberEntity
-    after: MemberEntity
+    before: SameUserAndMember
+    after: SameUserAndMember
     list_after: ListEntity | None

@@ -15,6 +15,7 @@ from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.domain.typing.member import ActorMemberEntity
 from jumpedia.domain.value_objects.attribute import KindedAttributeDefaultProperties
 from jumpedia.domain.value_objects.list import ListNameStr
+from jumpedia.domain.value_objects.member import SameUserAndMember
 from jumpedia.repositories.dtos.attribute import AttributeInsert
 from jumpedia.repositories.dtos.list import ListInsert
 from jumpedia.services.contexts.typing import (
@@ -33,13 +34,13 @@ lazy from jumpedia.services.internal.permission import PermissionService
 @dataclass(frozen=True, slots=True, eq=False)
 class ListService[
     CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
+    CtxCommunityLookupT,
+    CtxListLookupT,
 ]:
     _ctx: GenericServiceContextT[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
 
     _attribute_repository: AttributeRepository
@@ -49,7 +50,7 @@ class ListService[
 
     def create(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
         name: ListNameStr,
     ) -> ListEntity:
         actor_user, community, actor_member = self._ctx.user_community_member(
@@ -98,8 +99,8 @@ class ListService[
 
     def edit_name(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        current_name: NoDefaultGenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        current_name: NoDefaultGenericListLookupT[CtxListLookupT],
         new_name: ListNameStr,
     ) -> ListNameStr:
         actor_user, community, actor_member, lst = self._ctx.user_community_member_list(
@@ -125,20 +126,20 @@ class ListService[
 @dataclass(frozen=True, slots=True, eq=False)
 class ListPrepareService[
     CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
+    CtxCommunityLookupT,
+    CtxListLookupT,
 ]:
     _ctx: GenericServiceContextT[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
     _permission_service: PermissionService
 
     def delete(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        name: NoDefaultGenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        name: NoDefaultGenericListLookupT[CtxListLookupT],
     ) -> tuple[PreparedDeleteList, CommunityEntity, ListEntity]:
         actor_user, community, actor_member, lst = self._ctx.user_community_member_list(
             CTX_DEFAULT, community_lookup, name
@@ -154,13 +155,13 @@ class ListPrepareService[
 @dataclass(frozen=True, slots=True, eq=False)
 class ListQueryService[
     CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
+    CtxCommunityLookupT,
+    CtxListLookupT,
 ]:
     _ctx: GenericServiceContextT[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
 
     _attribute_repository: AttributeRepository
@@ -169,8 +170,8 @@ class ListQueryService[
 
     def get_info(
         self,
-        community_lookup: GenericCommunityLookupT[CtxCommunityNameT],
-        name: GenericListLookupT[CtxListNameT],
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        name: GenericListLookupT[CtxListLookupT],
     ) -> ListInfo:
         _, community, _, lst = self._ctx.user_community_member_list(
             CTX_DEFAULT, community_lookup, name
@@ -190,7 +191,7 @@ class ListQueryService[
         )
 
     def get_summaries(
-        self, community_lookup: GenericCommunityLookupT[CtxCommunityNameT]
+        self, community_lookup: GenericCommunityLookupT[CtxCommunityLookupT]
     ) -> tuple[ListSummary, ...]:
         community = self._ctx.community(community_lookup)
 
@@ -222,13 +223,13 @@ class ListQueryService[
 @dataclass(frozen=True, slots=True, eq=False)
 class ListAccessService[
     CtxUserLookupT,
-    CtxCommunityNameT,
-    CtxListNameT,
+    CtxCommunityLookupT,
+    CtxListLookupT,
 ]:
     _ctx: GenericServiceContextT[
         CtxUserLookupT,
-        CtxCommunityNameT,
-        CtxListNameT,
+        CtxCommunityLookupT,
+        CtxListLookupT,
     ]
 
     _list_repository: ListRepository
@@ -237,13 +238,13 @@ class ListAccessService[
         self,
         community: CommunityEntity,
         actor_member: ActorMemberEntity,
-        list_lookups: t.Collection[GenericListLookupT[CtxListNameT]],
-    ) -> dict[GenericListLookupT[CtxListNameT], ListEntity]:
+        list_lookups: t.Collection[GenericListLookupT[CtxListLookupT]],
+    ) -> dict[GenericListLookupT[CtxListLookupT], ListEntity]:
         """Get every specified list in one query.
 
-        If a list is not found"""
+        If a list is not found, raise an exception."""
 
-        res: dict[GenericListLookupT[CtxListNameT], ListEntity] = {}
+        res: dict[GenericListLookupT[CtxListLookupT], ListEntity] = {}
 
         list_names_to_query: list[ListNameStr] = []
 

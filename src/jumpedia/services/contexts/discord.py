@@ -26,6 +26,7 @@ from jumpedia.repositories.list import ListRepository
 from jumpedia.repositories.member import MemberRepository
 from jumpedia.repositories.user import UserRepository
 from jumpedia.services.contexts.containers import (
+    UserCommunity,
     UserCommunityMember,
     UserCommunityMemberList,
 )
@@ -275,6 +276,29 @@ class DiscordServiceContext:
     # -- conveniences (never optional, everything raises) -------------------
 
     @t.overload
+    def user_community(
+        self,
+        user_lookup: CTX_DEFAULT,
+        community_lookup: DiscordCommunityLookupT,
+    ) -> UserCommunity[ActorUserEntity]: ...
+
+    @t.overload
+    def user_community(
+        self,
+        user_lookup: DiscordUserLookupT,
+        community_lookup: DiscordCommunityLookupT,
+    ) -> UserCommunity[UserEntity]: ...
+
+    def user_community(
+        self,
+        user_lookup: DiscordUserLookupT,
+        community_lookup: DiscordCommunityLookupT,
+    ) -> UserCommunity[UserEntity]:
+        user = self.user(user_lookup)
+        community = self.community(community_lookup)
+        return UserCommunity(user, community)
+
+    @t.overload
     def user_community_member(
         self,
         user_lookup: CTX_DEFAULT,
@@ -293,8 +317,7 @@ class DiscordServiceContext:
         user_lookup: DiscordUserLookupT,
         community_lookup: DiscordCommunityLookupT,
     ) -> UserCommunityMember[UserEntity, MemberEntity]:
-        user = self.user(user_lookup)
-        community = self.community(community_lookup)
+        user, community = self.user_community(user_lookup, community_lookup)
         member = self.member(user, community)
         return UserCommunityMember(user, community, member)
 
@@ -323,5 +346,5 @@ class DiscordServiceContext:
         user, community, member = self.user_community_member(
             user_lookup, community_lookup
         )
-        entity = self.list(community, member, list_lookup)
-        return UserCommunityMemberList(user, community, member, entity)
+        lst = self.list(community, member, list_lookup)
+        return UserCommunityMemberList(user, community, member, lst)
