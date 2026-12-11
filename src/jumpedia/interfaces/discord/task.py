@@ -39,8 +39,9 @@ class TaskDiscordInterface(
         list_name: str | None = None,
     ) -> None:
         info = ctx.services.task_query.get_info(
-            FieldSlotStr(task_name_or_alias),
+            CTX_DEFAULT,
             CTX_DEFAULT if list_name is None else ListNameStr(list_name),
+            FieldSlotStr(task_name_or_alias),
         )
 
         await messages.object_info(
@@ -63,8 +64,9 @@ class TaskDiscordInterface(
         field_mapping_dsl: str,
     ) -> None:
         task = ctx.services.task.create(
-            FieldSlotStr(task_name),
+            CTX_DEFAULT,
             ListNameStr(list_name),
+            FieldSlotStr(task_name),
             bindings.sequence.task_aliases(aliases_dsl_sequence),
             bindings.mapping.field_mapping(field_mapping_dsl),
         )
@@ -77,7 +79,7 @@ class TaskDiscordInterface(
         self, ctx: ctx.DiscordInterfaceContext, task_name: str, list_name: str
     ) -> None:
         prepared, lst, task = ctx.services.task_prepare.delete(
-            FieldSlotStr(task_name), ListNameStr(list_name)
+            CTX_DEFAULT, ListNameStr(list_name), FieldSlotStr(task_name)
         )
 
         await messages.nuke_object_on_confirmation(
@@ -99,7 +101,10 @@ class TaskDiscordInterface(
     ) -> None:
         after = FieldSlotStr(new_task_name)
         before = ctx.services.task.edit_name(
-            FieldSlotStr(task_name), after, ListNameStr(list_name)
+            CTX_DEFAULT,
+            ListNameStr(list_name),
+            FieldSlotStr(task_name),
+            after,
         )
 
         await messages.object_name_edited(ctx.interaction, Concept.TASK, before, after)
@@ -116,10 +121,11 @@ class TaskDiscordInterface(
     ) -> None:
         after = bindings.sequence.task_aliases(new_task_aliases_dsl_sequence)
         task = ctx.services.task.edit_aliases(
+            CTX_DEFAULT,
+            ListNameStr(list_name),
+            FieldSlotStr(task_name),
             after,
             AliasEditMode(edit_mode.value),
-            FieldSlotStr(task_name),
-            ListNameStr(list_name),
         )
 
         await messages.object_aliases_edited(ctx.interaction, task)
@@ -135,10 +141,11 @@ class TaskDiscordInterface(
         edit_mode: FieldMappingEditModeInterfaceEnum,
     ) -> None:
         task = ctx.services.task.edit_field_mapping(
+            CTX_DEFAULT,
+            ListNameStr(list_name),
+            FieldSlotStr(task_name),
             bindings.mapping.field_mapping(new_field_mapping_dsl),
             FieldMappingEditMode(edit_mode.value),
-            FieldSlotStr(task_name),
-            CTX_DEFAULT if list_name is None else ListNameStr(list_name),
         )
 
         await messages.success(
@@ -159,9 +166,10 @@ class TaskDiscordInterface(
         list_name: str | None = None,
     ) -> None:
         info = ctx.services.member_task_query.get_info(
-            FieldSlotStr(task_name_or_alias),
             user_data.user_data(user),
+            CTX_DEFAULT,
             CTX_DEFAULT if list_name is None else ListNameStr(list_name),
+            FieldSlotStr(task_name_or_alias),
         )
 
         await messages.object_info(
@@ -184,11 +192,11 @@ class TaskDiscordInterface(
         list_name: str | None = None,
     ) -> None:
         member, task = ctx.services.member_task.give_to_user(
-            FieldSlotStr(task_name_or_alias),
+            user_data.user_data(user),
             CTX_DEFAULT,
             CTX_DEFAULT if list_name is None else ListNameStr(list_name),
+            FieldSlotStr(task_name_or_alias),
             bindings.mapping.field_mapping(user_field_mapping_dsl),
-            user_data.user_data(user),
         )
 
         await messages.success(
@@ -207,9 +215,10 @@ class TaskDiscordInterface(
         list_name: str | None = None,
     ) -> None:
         member, task = ctx.services.member_task.take_from_user(
-            FieldSlotStr(task_name_or_alias),
-            CTX_DEFAULT if list_name is None else ListNameStr(list_name),
             user_data.user_data(user),
+            CTX_DEFAULT,
+            CTX_DEFAULT if list_name is None else ListNameStr(list_name),
+            FieldSlotStr(task_name_or_alias),
         )
 
         await messages.success(
@@ -230,12 +239,12 @@ class TaskDiscordInterface(
         list_name: str | None = None,
     ) -> None:
         member, task = ctx.services.member_task.edit_member_field_mapping(
-            bindings.mapping.field_mapping(new_user_field_mapping),
-            FieldMappingEditMode(edit_mode.value),
             user_data.user_data(user),
-            FieldSlotStr(task_name_or_alias),
             CTX_DEFAULT,
             CTX_DEFAULT if list_name is None else ListNameStr(list_name),
+            FieldSlotStr(task_name_or_alias),
+            bindings.mapping.field_mapping(new_user_field_mapping),
+            FieldMappingEditMode(edit_mode.value),
         )
 
         await messages.success(
@@ -356,7 +365,7 @@ class TaskDiscordInterface(
         await _run_bulk(
             ctx,
             lambda: ctx.services.task_prepare.bulk_edit_aliases(
-                AliasEditMode(edit_mode.value), lines
+                CTX_DEFAULT, AliasEditMode(edit_mode.value), lines
             ),
             ctx.services.task.bulk_edit_aliases,
             lambda prepared: (
@@ -435,7 +444,7 @@ class TaskDiscordInterface(
         await _run_bulk(
             ctx,
             lambda: ctx.services.member_task_prepare.bulk_give_to_user(
-                user_data.user_data(user), lines
+                user_data.user_data(user), CTX_DEFAULT, lines
             ),
             lambda prepared: ctx.services.member_task.bulk_give_to_user(prepared[0]),
             lambda _: (
@@ -466,7 +475,7 @@ class TaskDiscordInterface(
         await _run_bulk(
             ctx,
             lambda: ctx.services.member_task_prepare.bulk_take_from_user(
-                user_data.user_data(user), lines
+                user_data.user_data(user), CTX_DEFAULT, lines
             ),
             lambda prepared: ctx.services.member_task.bulk_take_from_user(prepared[0]),
             lambda _: (
@@ -505,7 +514,10 @@ class TaskDiscordInterface(
         await _run_bulk(
             ctx,
             lambda: ctx.services.member_task_prepare.bulk_edit_member_field_mapping(
-                FieldMappingEditMode(edit_mode.value), user_data.user_data(user), lines
+                user_data.user_data(user),
+                CTX_DEFAULT,
+                FieldMappingEditMode(edit_mode.value),
+                lines,
             ),
             lambda prepared: ctx.services.member_task.bulk_edit_member_field_mapping(
                 prepared[0]
@@ -535,10 +547,11 @@ class TasksDiscordInterface(
         list_name: str | None = None,
     ) -> None:
         summaries = ctx.services.task_query.get_summaries(
+            CTX_DEFAULT,
+            CTX_DEFAULT if list_name is None else ListNameStr(list_name),
             bindings.filter.filter(filter_dsl),
             bindings.sort.sorts(sort_dsl),
             bindings.sequence.yield_(yield_dsl_sequence),
-            CTX_DEFAULT if list_name is None else ListNameStr(list_name),
         )
 
         await messages.object_browse(
@@ -566,11 +579,12 @@ class TasksDiscordInterface(
         list_name: str | None = None,
     ) -> None:
         summaries = ctx.services.member_task_query.get_summaries(
+            user_data.user_data(user),
+            CTX_DEFAULT,
+            CTX_DEFAULT if list_name is None else ListNameStr(list_name),
             bindings.filter.filter(filter_dsl),
             bindings.sort.sorts(sort_dsl),
             bindings.sequence.yield_(yield_dsl_sequence),
-            user_data.user_data(user),
-            CTX_DEFAULT if list_name is None else ListNameStr(list_name),
         )
 
         await messages.object_browse(
@@ -596,11 +610,12 @@ class TasksDiscordInterface(
         list_name: str | None = None,
     ) -> None:
         summaries = ctx.services.member_task_query.get_summaries_missing(
+            user_data.user_data(user),
+            CTX_DEFAULT,
+            CTX_DEFAULT if list_name is None else ListNameStr(list_name),
             bindings.filter.filter(filter_dsl),
             bindings.sort.sorts(sort_dsl),
             bindings.sequence.yield_(yield_dsl_sequence),
-            user_data.user_data(user),
-            CTX_DEFAULT if list_name is None else ListNameStr(list_name),
         )
 
         await messages.object_browse(
@@ -643,7 +658,7 @@ async def _run_bulk[P](
     if message is None:
         return
 
-    ctx.commit()
+    ctx.session.close()
 
     prepared = prepare()
 

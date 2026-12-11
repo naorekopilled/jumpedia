@@ -1,5 +1,3 @@
-from jumpedia.services.dtos.member import CommunityRankEdited
-from jumpedia.domain.sentinels.default import CTX_DEFAULT
 import enum
 
 import discord
@@ -7,6 +5,7 @@ from discord import app_commands
 
 from jumpedia.domain.enums.concept import Concept
 from jumpedia.domain.enums.rank import CommunityRank, MetaRank
+from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.domain.sentinels.unknown import UNKNOWN
 from jumpedia.domain.value_objects.list import ListNameStr
 from jumpedia.interfaces.discord import ctx
@@ -77,7 +76,11 @@ class UserDiscordInterface(
             ctx.interaction,
             t"{F.format(Concept.COMMUNITY_RANK)} Edited",
             t"The {F.full_mention(edited.before)} has been "
-            + (t"demoted" if edited.before.member.community_rank > new_rank else t"promoted")
+            + (
+                t"demoted"
+                if edited.before.member.community_rank > new_rank
+                else t"promoted"
+            )
             + t" to the {F.full_mention(new_rank)} successfully!",
         )
 
@@ -88,6 +91,7 @@ class UserDiscordInterface(
     ) -> None:
         info = ctx.services.member_query.get_user_and_member_info(
             user_data.user_data(user),
+            CTX_DEFAULT,
         )
 
         # We unpack dicts instead of just adding items conditionally because
@@ -105,7 +109,7 @@ class UserDiscordInterface(
             else {
                 "Community Rank": (
                     mentionable.get_name_of_mentionable(
-                        info.member_info.member.community_rank
+                        info.member_info.user_member.member.community_rank
                     ),
                 ),
             }
@@ -136,7 +140,7 @@ class UserDiscordInterface(
 
         await messages.object_info(
             ctx.interaction,
-            info.user if info.member_info is None else info.member_info.member,
+            info.user if info.member_info is None else info.member_info.user_member,
             data,
         )
 
@@ -149,8 +153,9 @@ class UserDiscordInterface(
         user: discord.User | None = None,
     ) -> None:
         edited = ctx.services.member.edit_selected_list(
-            None if list_name is None else ListNameStr(list_name),
             user_data.user_data(user),
+            CTX_DEFAULT,
+            None if list_name is None else ListNameStr(list_name),
         )
 
         await messages.success(

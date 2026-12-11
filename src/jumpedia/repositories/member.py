@@ -1,4 +1,3 @@
-
 from sqlalchemy import func, select
 
 from jumpedia.db.models import MemberModel, UserModel
@@ -9,8 +8,10 @@ from jumpedia.domain.typing.community import CommunityID
 from jumpedia.domain.typing.list import ListID
 from jumpedia.domain.typing.member import MemberID
 from jumpedia.domain.typing.user import UserID
+from jumpedia.domain.value_objects.member import SameUserAndMember
 from jumpedia.repositories.base import BaseRepository
 from jumpedia.repositories.dtos.member import MemberInsert
+from jumpedia.repositories.user import user_model_to_entity
 
 
 def member_model_to_entity(model: MemberModel) -> MemberEntity:
@@ -20,6 +21,14 @@ def member_model_to_entity(model: MemberModel) -> MemberEntity:
         community_id=model.community_id,
         community_rank=CommunityRank(model.community_rank),
         selected_list_id=model.selected_list_id,
+    )
+
+
+def user_and_member_model_to_user_member(
+    user_model: UserModel, member_model: MemberModel
+) -> SameUserAndMember:
+    return SameUserAndMember(
+        user_model_to_entity(user_model), member_model_to_entity(member_model)
     )
 
 
@@ -123,18 +132,18 @@ class MemberRepository(BaseRepository):
             {community_id: count for community_id, count in self._session.execute(stmt)}
         )
 
-    def get_all_by_community_id(self, community_id: int) -> tuple[MemberEntity, ...]:
+    def get_all_by_community_id(
+        self, community_id: int
+    ) -> tuple[SameUserAndMember, ...]:
         stmt = (
-            select(MemberModel)
+            select(UserModel, MemberModel)
             .join(UserModel, UserModel.user_id == MemberModel.user_id)
             .where(MemberModel.community_id == community_id)
         )
 
         return tuple(
-            member_model_to_entity(
-                member,
-            )
-            for member in self._session.scalars(stmt)
+            user_and_member_model_to_user_member(user, member)
+            for user, member in self._session.execute(stmt).tuples()
         )
 
     def count_by_community_id(self, community_id: int) -> int:

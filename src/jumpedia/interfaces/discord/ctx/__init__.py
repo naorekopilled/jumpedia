@@ -158,7 +158,6 @@ def _create_discord_interfaces_services_object(
 
     member_access_service = MemberAccessService(
         ctx,
-        member_existence_service,
         permission_service,
     )
     list_access_service: ListAccessService[

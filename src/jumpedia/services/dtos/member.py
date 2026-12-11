@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 
 from jumpedia.domain.entities.list import ListEntity
-from jumpedia.domain.entities.member import MemberEntity
 from jumpedia.domain.entities.user import UserEntity
 from jumpedia.domain.enums.rank import CommunityRank, ServerRank
 from jumpedia.domain.sentinels.unknown import UNKNOWN
@@ -28,7 +27,7 @@ class UserAndMemberInfo:
 
 @dataclass(frozen=True, slots=True)
 class MemberInfo:
-    member: MemberEntity
+    user_member: SameUserAndMember
     selected_list: ListEntity | None
 
 

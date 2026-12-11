@@ -157,7 +157,7 @@ class MemberQueryService[
                     if member.selected_list_id is None
                     else self._list_repository.get_by_id(member.selected_list_id)
                 )
-                member_info = MemberInfo(member, selected_list)
+                member_info = MemberInfo(SameUserAndMember(user, member), selected_list)
 
         return UserAndMemberInfo(
             user,

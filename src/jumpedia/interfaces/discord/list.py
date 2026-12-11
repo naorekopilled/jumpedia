@@ -3,6 +3,7 @@ from string.templatelib import Template
 from discord import app_commands
 
 from jumpedia.domain.enums.concept import Concept
+from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.domain.value_objects.list import ListNameStr
 from jumpedia.interfaces.discord import ctx
 from jumpedia.interfaces.discord.base import BaseDiscordInterface
@@ -20,7 +21,7 @@ class ListDiscordInterface(
     @app_commands.command()
     @ctx.with_context()
     async def info(self, ctx: ctx.DiscordInterfaceContext, list_name: str) -> None:
-        info = ctx.services.list_query.get_info(ListNameStr(list_name))
+        info = ctx.services.list_query.get_info(CTX_DEFAULT, ListNameStr(list_name))
 
         data: dict[str, tuple[str, ...]] = {
             "Name": (str(info.list.name),),
@@ -36,7 +37,7 @@ class ListDiscordInterface(
     @app_commands.command()
     @ctx.with_context()
     async def create(self, ctx: ctx.DiscordInterfaceContext, list_name: str) -> None:
-        lst = ctx.services.list.create(ListNameStr(list_name))
+        lst = ctx.services.list.create(CTX_DEFAULT, ListNameStr(list_name))
 
         await messages.object_created(ctx.interaction, lst)
 
@@ -44,7 +45,7 @@ class ListDiscordInterface(
     @ctx.with_context()
     async def nuke(self, ctx: ctx.DiscordInterfaceContext, list_name: str) -> None:
         prepared, community, lst = ctx.services.list_prepare.delete(
-            ListNameStr(list_name)
+            CTX_DEFAULT, ListNameStr(list_name)
         )
 
         consequences: Template = t"All {F.format(Concept.TASK, plural=True)} and {F.format(Concept.ATTRIBUTE, plural=True)} of this specific {F.format(Concept.LIST)} will be deleted! This also includes their sub-data like fields, user fields, collections and more!"
@@ -63,7 +64,7 @@ class ListDiscordInterface(
         self, ctx: ctx.DiscordInterfaceContext, list_name: str, new_list_name: str
     ) -> None:
         after = ListNameStr(new_list_name)
-        before = ctx.services.list.edit_name(ListNameStr(list_name), after)
+        before = ctx.services.list.edit_name(CTX_DEFAULT, ListNameStr(list_name), after)
 
         await messages.object_name_edited(ctx.interaction, Concept.LIST, before, after)
 
@@ -75,7 +76,9 @@ class ListsDiscordInterface(
     @app_commands.command()
     @ctx.with_context()
     async def browse(self, ctx: ctx.DiscordInterfaceContext) -> None:
-        summaries = ctx.services.list_query.get_summaries()
+        summaries = ctx.services.list_query.get_summaries(
+            CTX_DEFAULT,
+        )
 
         data: dict[str, tuple[tuple[str, ...], ...]] = {
             "Name": tuple((str(summary.name),) for summary in summaries),

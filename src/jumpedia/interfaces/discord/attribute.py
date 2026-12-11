@@ -54,8 +54,9 @@ class AttributeDiscordInterface(
         list_name: str | None = None,
     ) -> None:
         info = ctx.services.attribute_query.get_info(
-            AttributeSynStr(attribute_name_or_alias),
+            CTX_DEFAULT,
             CTX_DEFAULT if list_name is None else ListNameStr(list_name),
+            AttributeSynStr(attribute_name_or_alias),
         )
 
         data: dict[str, tuple[str, ...]] = {
@@ -95,9 +96,9 @@ class AttributeDiscordInterface(
         collection = bindings.mapping.collection(collection_dsl_mapping)
 
         attr = ctx.services.attribute.create(
-            AttributeSynStr(attribute_name),
             CTX_DEFAULT,
             ListNameStr(list_name),
+            AttributeSynStr(attribute_name),
             AttributeType(type.value),  # pyright: ignore[reportArgumentType]
             AttributeFieldConfig(slot_type, 0, max_slot_count, unique_slots),
             aliases,
@@ -112,7 +113,7 @@ class AttributeDiscordInterface(
         self, ctx: ctx.DiscordInterfaceContext, attribute_name: str, list_name: str
     ) -> None:
         prepared, lst, attr = ctx.services.attribute_prepare.delete(
-            AttributeSynStr(attribute_name), ListNameStr(list_name)
+            CTX_DEFAULT, ListNameStr(list_name), AttributeSynStr(attribute_name)
         )
 
         consequences: Template = (
@@ -140,7 +141,7 @@ class AttributeDiscordInterface(
     ) -> None:
         after = AttributeSynStr(new_attribute_name)
         before = ctx.services.attribute.edit_name(
-            AttributeSynStr(attribute_name), after, ListNameStr(list_name)
+            CTX_DEFAULT, ListNameStr(list_name), AttributeSynStr(attribute_name), after
         )
 
         await messages.object_name_edited(
@@ -159,9 +160,10 @@ class AttributeDiscordInterface(
     ) -> None:
         after = bindings.sequence.attribute_aliases(new_attr_aliases_dsl_sequence)
         attr = ctx.services.attribute.edit_aliases(
+            CTX_DEFAULT,
+            ListNameStr(list_name),
             AttributeSynStr(attribute_name),
             after,
-            ListNameStr(list_name),
             AliasEditMode(edit_mode.value),
         )
 
@@ -178,8 +180,9 @@ class AttributeDiscordInterface(
         new_max_slot_count: int,
     ) -> None:
         attr = ctx.services.attribute.edit_min_and_max_slot_count(
-            AttributeSynStr(attribute_name),
+            CTX_DEFAULT,
             ListNameStr(list_name),
+            AttributeSynStr(attribute_name),
             new_min_slot_count,
             new_max_slot_count,
         )
@@ -220,8 +223,9 @@ class AttributeDiscordInterface(
         )
 
         attr = ctx.services.attribute.edit_collection(
-            AttributeSynStr(attribute_name),
+            CTX_DEFAULT,
             ListNameStr(list_name),
+            AttributeSynStr(attribute_name),
             new_collection,
             CollectionEditMode(edit_mode.value),
         )
@@ -252,7 +256,7 @@ class AttributesDiscordInterface(
         self, ctx: ctx.DiscordInterfaceContext, list_name: str | None = None
     ) -> None:
         summaries = ctx.services.attribute_query.get_summaries(
-            CTX_DEFAULT if list_name is None else ListNameStr(list_name)
+            CTX_DEFAULT, CTX_DEFAULT if list_name is None else ListNameStr(list_name)
         )
 
         data: dict[str, tuple[tuple[str, ...], ...]] = {
@@ -294,8 +298,9 @@ class AttributesDiscordInterface(
         list_name: str,
     ) -> None:
         lst = ctx.services.attribute.edit_position_order(
-            bindings.sequence.attributes(all_attribute_names_dsl_sequence),
+            CTX_DEFAULT,
             ListNameStr(list_name),
+            bindings.sequence.attributes(all_attribute_names_dsl_sequence),
         )
 
         await messages.success(

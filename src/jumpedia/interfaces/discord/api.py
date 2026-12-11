@@ -1,4 +1,3 @@
-import discord
 from discord import app_commands
 
 from jumpedia.domain.enums.concept import Concept
@@ -17,9 +16,7 @@ class ApiDiscordInterface(
 
     @key_group.command(name="create")
     @ctx.with_context(ephemeral=True)
-    async def key_create(
-        self, ctx: ctx.DiscordInterfaceContext, community_name: str, user: discord.User
-    ) -> None:
+    async def key_create(self, ctx: ctx.DiscordInterfaceContext) -> None:
         member, api_key = ctx.services.api.create_key()
 
         await messages.success(
@@ -31,9 +28,7 @@ class ApiDiscordInterface(
 
     @key_group.command(name="nuke")
     @ctx.with_context(ephemeral=True)
-    async def key_nuke(
-        self, ctx: ctx.DiscordInterfaceContext, community_name: str, user: discord.User
-    ) -> None:
+    async def key_nuke(self, ctx: ctx.DiscordInterfaceContext) -> None:
         member = ctx.services.api.delete_key()
 
         await messages.success(

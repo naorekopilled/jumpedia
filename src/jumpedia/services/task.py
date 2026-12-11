@@ -747,19 +747,19 @@ class TaskQueryService[
 
     def get_info(
         self,
-        syn: FieldSlotStr,
         community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
         list_lookup: GenericListLookupT[CtxListLookupT],
+        syn: FieldSlotStr,
     ) -> TaskInfo:
         return self._field_mapping_service.get_info(syn, community_lookup, list_lookup)
 
     def get_summaries(
         self,
+        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
+        list_lookup: GenericListLookupT[CtxListLookupT],
         filter: FilterT | None,
         sort: t.Sequence[tuple[AttributeSynStr, bool]],
         yield_: t.Sequence[AttributeSynStr],
-        community_lookup: GenericCommunityLookupT[CtxCommunityLookupT],
-        list_lookup: GenericListLookupT[CtxListLookupT],
     ) -> frozendict[
         AttributeEntity[TaskAttributeTypeT],
         tuple[tuple[SlotTypeT, ...], ...],

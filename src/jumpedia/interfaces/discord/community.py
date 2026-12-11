@@ -40,9 +40,9 @@ class CommunityDiscordInterface(
             "Name": (str(info.community.name),),
             "Created": (str(info.community.created_at),),
             "Owner": tuple(
-                str(user.name)
-                for user in info.members
-                if user.community_rank is CommunityRank.OWNER
+                str(user_member.user.name)
+                for user_member in info.members
+                if user_member.member.community_rank is CommunityRank.OWNER
             ),
             "User Count": (str(len(info.members)),),
             "Lists": tuple(str(lst.name) for lst in info.lists),
@@ -99,7 +99,7 @@ class CommunityDiscordInterface(
         self,
         ctx: ctx.DiscordInterfaceContext,
     ) -> None:
-        prepared, community = ctx.services.community_prepare.delete()
+        prepared, community = ctx.services.community_prepare.delete(CTX_DEFAULT)
 
         await messages.nuke_object_on_confirmation(
             ctx.interaction,
@@ -115,7 +115,7 @@ class CommunityDiscordInterface(
         self, ctx: ctx.DiscordInterfaceContext, list_name: str | None = None
     ) -> None:
         community, lst = ctx.services.community.edit_default_selected_list(
-            None if list_name is None else ListNameStr(list_name)
+            CTX_DEFAULT, None if list_name is None else ListNameStr(list_name)
         )
 
         await messages.success(
