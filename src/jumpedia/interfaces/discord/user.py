@@ -8,12 +8,13 @@ from jumpedia.domain.enums.rank import CommunityRank, MetaRank
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.domain.sentinels.unknown import UNKNOWN
 from jumpedia.domain.value_objects.list import ListNameStr
+from jumpedia.interfaces.discord import bindings as discord_bindings
 from jumpedia.interfaces.discord import ctx
 from jumpedia.interfaces.discord.base import BaseDiscordInterface
-from jumpedia.interfaces.shared.bindings import user_data
-from jumpedia.interfaces.shared.command import groups
-from jumpedia.interfaces.shared.message import formatting, mentionable, messages
-from jumpedia.interfaces.shared.message.formatting import F
+from jumpedia.interfaces.discord.command import groups
+from jumpedia.interfaces.discord.msg import formatting, messages
+from jumpedia.interfaces.discord.msg.formatting import F
+from jumpedia.interfaces.shared.naming import mentionable
 
 
 class UserDiscordInterface(
@@ -37,7 +38,9 @@ class UserDiscordInterface(
 
         del rank
 
-        edited = ctx.services.user.edit_meta_rank(user_data.user_data(user), new_rank)
+        edited = ctx.services.user.edit_meta_rank(
+            discord_bindings.user.user_data(user), new_rank
+        )
 
         await messages.success(
             ctx.interaction,
@@ -69,7 +72,7 @@ class UserDiscordInterface(
         del rank
 
         edited = ctx.services.member.edit_community_rank(
-            user_data.user_data(user), CTX_DEFAULT, new_rank
+            discord_bindings.user.user_data(user), CTX_DEFAULT, new_rank
         )
 
         await messages.success(
@@ -90,7 +93,7 @@ class UserDiscordInterface(
         self, ctx: ctx.DiscordInterfaceContext, user: discord.User | None = None
     ) -> None:
         info = ctx.services.member_query.get_user_and_member_info(
-            user_data.user_data(user),
+            discord_bindings.user.user_data(user),
             CTX_DEFAULT,
         )
 
@@ -153,7 +156,7 @@ class UserDiscordInterface(
         user: discord.User | None = None,
     ) -> None:
         edited = ctx.services.member.edit_selected_list(
-            user_data.user_data(user),
+            discord_bindings.user.user_data(user),
             CTX_DEFAULT,
             None if list_name is None else ListNameStr(list_name),
         )

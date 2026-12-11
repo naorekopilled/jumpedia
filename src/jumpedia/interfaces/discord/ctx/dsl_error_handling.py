@@ -4,6 +4,8 @@ from string.templatelib import Template
 import discord
 
 from jumpedia.domain.value_objects.file_line import FileLine
+from jumpedia.interfaces.discord.msg import formatting, messages
+from jumpedia.interfaces.discord.msg.formatting import F
 from jumpedia.interfaces.shared.dsls.core.errors.eval import (
     AnyEvalErrorT,
     EmptyAfterNonEqualityOperator,
@@ -23,9 +25,7 @@ from jumpedia.interfaces.shared.dsls.core.errors.parse import (
     UnexpectedToken,
 )
 from jumpedia.interfaces.shared.dsls.core.value_objects import Span
-from jumpedia.interfaces.shared.message import formatting, messages
-from jumpedia.interfaces.shared.message.formatting import F
-from jumpedia.interfaces.shared.message.mentionable import get_name_of_mentionable
+from jumpedia.interfaces.shared.naming.mentionable import get_name_of_mentionable
 
 
 def _highlight_error(s: str, span: Span) -> Template:

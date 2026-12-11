@@ -269,7 +269,7 @@ class CommunityLimitOutOfRange(BusinessError):
 
 @dataclass()
 class PasteApiUnreachable(BusinessError):
-    api: Str
+    pass
 
 
 @dataclass()

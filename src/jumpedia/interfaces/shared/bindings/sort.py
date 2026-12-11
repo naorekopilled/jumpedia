@@ -1,6 +1,6 @@
 from jumpedia.domain.value_objects.attribute import AttributeSynStr
 from jumpedia.interfaces.shared import dsls
-from jumpedia.interfaces.shared.bindings import common
+from jumpedia.interfaces.shared.bindings import dsl
 
 
 def sorts(s: str | None) -> tuple[tuple[AttributeSynStr, bool], ...]:
@@ -10,7 +10,7 @@ def sorts(s: str | None) -> tuple[tuple[AttributeSynStr, bool], ...]:
         else tuple(
             (AttributeSynStr(sort), asc)
             for sort, asc in dsls.sort.engine.SortEngine().eval(
-                common.build_dsl_input(s)
+                dsl.build_dsl_input(s)
             )
         )
     )

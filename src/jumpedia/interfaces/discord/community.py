@@ -8,13 +8,13 @@ from jumpedia.domain.enums.concept import Concept
 from jumpedia.domain.enums.rank import CommunityRank
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.domain.value_objects.community import CommunityLimits, CommunityNameStr
+from jumpedia.interfaces.discord import bindings as discord_bindings
 from jumpedia.interfaces.discord import ctx
 from jumpedia.interfaces.discord.attribute import ListNameStr
 from jumpedia.interfaces.discord.base import BaseDiscordInterface
-from jumpedia.interfaces.shared.bindings import user_data
-from jumpedia.interfaces.shared.command import groups
-from jumpedia.interfaces.shared.message import messages
-from jumpedia.interfaces.shared.message.formatting import F
+from jumpedia.interfaces.discord.command import groups
+from jumpedia.interfaces.discord.msg import messages
+from jumpedia.interfaces.discord.msg.formatting import F
 
 _DEFAULT_LIMITS: t.Final[CommunityLimits] = CommunityLimits.DEFAULT
 
@@ -79,7 +79,7 @@ class CommunityDiscordInterface(
     ) -> None:
         community = ctx.services.community.create(
             CommunityNameStr(community_name),
-            user_data.user_data(community_owner),
+            discord_bindings.user.user_data(community_owner),
             CommunityLimits(
                 community_list_count_max=community_list_count_max,
                 list_attribute_count_max=list_attribute_count_max,

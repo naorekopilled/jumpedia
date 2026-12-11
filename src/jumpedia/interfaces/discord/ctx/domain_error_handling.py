@@ -58,9 +58,10 @@ from jumpedia.domain.errors.business import (
 )
 from jumpedia.domain.value_objects.file_line import FileLine
 from jumpedia.infrastructure import paste
-from jumpedia.interfaces.shared.message import mentionable, messages
-from jumpedia.interfaces.shared.message.formattable import FormattableForms
-from jumpedia.interfaces.shared.message.formatting import F
+from jumpedia.interfaces.discord.msg import messages
+from jumpedia.interfaces.discord.msg.formatting import F
+from jumpedia.interfaces.shared.naming import mentionable
+from jumpedia.interfaces.shared.naming.formattable import FormattableForms
 
 
 def _file_of(option_name: str | None) -> Template:
@@ -355,7 +356,7 @@ async def handle_domain_error(
             await messages.error(
                 interaction,
                 t"API Unreachable",
-                t"The API {F.string(str(e.api))} is currently unreachable!",
+                t"The paste API is currently unreachable!",
                 file_line=file_line,
             )
 

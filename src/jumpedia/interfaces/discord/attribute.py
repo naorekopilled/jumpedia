@@ -14,17 +14,19 @@ from jumpedia.domain.value_objects.attribute import (
     AttributeSynStr,
 )
 from jumpedia.domain.value_objects.list import ListNameStr
+from jumpedia.interfaces.discord import bindings as discord_bindings
 from jumpedia.interfaces.discord import ctx
 from jumpedia.interfaces.discord.base import BaseDiscordInterface
+from jumpedia.interfaces.discord.command import groups
+from jumpedia.interfaces.discord.msg import messages
+from jumpedia.interfaces.discord.msg.formatting import F
 from jumpedia.interfaces.shared import bindings
-from jumpedia.interfaces.shared.command import groups
 from jumpedia.interfaces.shared.enums.attribute import AttributeTypeInterfaceEnum
 from jumpedia.interfaces.shared.enums.edit_mode import (
     AliasEditModeInterfaceEnum,
     CollectionEditModeInterfaceEnum,
 )
-from jumpedia.interfaces.shared.message import mentionable, messages
-from jumpedia.interfaces.shared.message.formatting import F
+from jumpedia.interfaces.shared.naming import mentionable
 
 
 def _collection_to_representation(
@@ -219,7 +221,7 @@ class AttributeDiscordInterface(
         new_collection = bindings.mapping.collection(
             new_collection_dsl_mapping
             if new_collection_dsl_mapping_file is None
-            else await bindings.attachment.text(new_collection_dsl_mapping_file)
+            else await discord_bindings.attachment.text(new_collection_dsl_mapping_file)
         )
 
         attr = ctx.services.attribute.edit_collection(

@@ -9,11 +9,11 @@ from jumpedia.domain.errors.business import PasteApiUnreachable
 from jumpedia.domain.value_objects.file_line import FileLine
 from jumpedia.domain.value_objects.string import Str
 from jumpedia.infrastructure import paste
-from jumpedia.interfaces.shared.message import formatting, layout, views
-from jumpedia.interfaces.shared.message.formattable import FormattableT
-from jumpedia.interfaces.shared.message.formatting import F, mentionable_to_formattable
-from jumpedia.interfaces.shared.message.layout import Status
-from jumpedia.interfaces.shared.message.mentionable import MentionableT
+from jumpedia.interfaces.discord.msg import formatting, layout, views
+from jumpedia.interfaces.discord.msg.formatting import F, mentionable_to_formattable
+from jumpedia.interfaces.discord.msg.layout import Status
+from jumpedia.interfaces.shared.naming.formattable import FormattableT
+from jumpedia.interfaces.shared.naming.mentionable import MentionableT
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +29,7 @@ async def error(
     body: Template,
     documentation: t.Sequence[str] = (),
     warning: bool = False,
-    send_kwargs: SendKwargsT = {},
+    send_kwargs: SendKwargsT | None = None,
     file_line: FileLine | None = None,
 ) -> None:
     file_line_text: str = ""
@@ -53,7 +53,9 @@ async def error(
     )
     status = Status.WARNING if warning else Status.ERROR
 
-    await interaction.followup.send(layout.layout(header, body, status), **send_kwargs)
+    await interaction.followup.send(
+        layout.layout(header, body, status), **(send_kwargs or {})
+    )
 
 
 async def success(
@@ -102,8 +104,8 @@ async def object_info(
                 for row in itertools.zip_longest(*data.values(), fillvalue="")
             ),
         )
-    except Exception:
-        raise PasteApiUnreachable(Str("paste"))
+    except Exception:  # noqa: BLE001
+        raise PasteApiUnreachable()
 
     await info(
         interaction,
@@ -130,8 +132,8 @@ async def object_browse(
     logger.info("Creating pastees async...")
     try:
         link = paste.create_and_get_link(tuple(data), zip(*data.values(), strict=True))
-    except Exception:
-        raise PasteApiUnreachable(Str("paste"))
+    except Exception:  # noqa: BLE001
+        raise PasteApiUnreachable()
 
     count: int = len(
         next(iter(data.values()))

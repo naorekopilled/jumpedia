@@ -3,7 +3,7 @@ from jumpedia.domain.typing.field_mapping import RawFieldMappingT
 from jumpedia.domain.value_objects.attribute import AttributeSynStr
 from jumpedia.domain.value_objects.field_slot import FieldSlotStr
 from jumpedia.interfaces.shared import dsls
-from jumpedia.interfaces.shared.bindings import common
+from jumpedia.interfaces.shared.bindings import dsl
 
 
 def collection(s: str | None) -> AbstractCollectionT:
@@ -16,7 +16,7 @@ def collection(s: str | None) -> AbstractCollectionT:
                 tuple(FieldSlotStr(elem) for elem in v),
             )
             for k, v in dsls.mapping.engine.MappingEngine().eval(
-                common.build_dsl_input(s)
+                dsl.build_dsl_input(s)
             )
         )
     )
@@ -31,7 +31,7 @@ def field_mapping(
         else tuple(
             (AttributeSynStr(k), tuple(FieldSlotStr(slot) for slot in v))
             for k, v in dsls.mapping.engine.MappingEngine().eval(
-                common.build_dsl_input(s)
+                dsl.build_dsl_input(s)
             )
         )
     )

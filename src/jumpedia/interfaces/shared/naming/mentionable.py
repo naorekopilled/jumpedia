@@ -17,7 +17,7 @@ from jumpedia.domain.enums.rank import AnyRankT, CommunityRank, MetaRank, Server
 from jumpedia.domain.typing.entity import NamedEntityT
 from jumpedia.domain.value_objects.member import SameUserAndMember
 from jumpedia.interfaces.shared.dsls.core.lex import Token, TokenType
-from jumpedia.interfaces.shared.message.formattable import FormattableT
+from jumpedia.interfaces.shared.naming.formattable import FormattableT
 
 type MentionableT = (
     AnyRankT

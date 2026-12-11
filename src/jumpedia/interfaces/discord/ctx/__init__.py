@@ -25,11 +25,11 @@ from jumpedia.interfaces.discord.ctx import (
     dsl_error_handling,
 )
 from jumpedia.interfaces.discord.ctx.services import DiscordInterfaceServices
+from jumpedia.interfaces.discord.msg import messages
 from jumpedia.interfaces.shared.dsls.core.errors.base import DslError
 from jumpedia.interfaces.shared.dsls.core.errors.eval import AnyEvalErrorT
 from jumpedia.interfaces.shared.dsls.core.errors.lex import AnyLexErrorT
 from jumpedia.interfaces.shared.dsls.core.errors.parse import AnyParseErrorT
-from jumpedia.interfaces.shared.message import messages
 from jumpedia.repositories.api_key import ApiKeyRepository
 from jumpedia.repositories.attribute import AttributeRepository
 from jumpedia.repositories.collection_entry import CollectionEntryRepository
@@ -202,7 +202,7 @@ def _create_discord_interfaces_services_object(
         edit_mode_service, slot_type_service
     )
 
-    api_key_service = ApiService(
+    api_service = ApiService(
         ctx,
         api_key_repository,
         permission_service,
@@ -347,7 +347,7 @@ def _create_discord_interfaces_services_object(
     )
 
     return DiscordInterfaceServices(
-        api=api_key_service,
+        api=api_service,
         attribute=attribute_service,
         attribute_prepare=attribute_prepare_service,
         attribute_query=attribute_query_service,

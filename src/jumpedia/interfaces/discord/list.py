@@ -7,9 +7,9 @@ from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.domain.value_objects.list import ListNameStr
 from jumpedia.interfaces.discord import ctx
 from jumpedia.interfaces.discord.base import BaseDiscordInterface
-from jumpedia.interfaces.shared.command import groups
-from jumpedia.interfaces.shared.message import messages
-from jumpedia.interfaces.shared.message.formatting import F
+from jumpedia.interfaces.discord.command import groups
+from jumpedia.interfaces.discord.msg import messages
+from jumpedia.interfaces.discord.msg.formatting import F
 
 
 class ListDiscordInterface(

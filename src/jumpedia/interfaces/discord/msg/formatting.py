@@ -4,11 +4,11 @@ from dataclasses import dataclass
 
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.domain.typing.attribute import SlotTypeT
-from jumpedia.interfaces.shared.message.formattable import (
+from jumpedia.interfaces.shared.naming.formattable import (
     FormattableForms,
     FormattableT,
 )
-from jumpedia.interfaces.shared.message.mentionable import (
+from jumpedia.interfaces.shared.naming.mentionable import (
     MentionableT,
     get_name_of_mentionable,
     mentionable_to_formattable,

@@ -5,7 +5,7 @@ from string.templatelib import Interpolation, Template
 
 from jumpedia.domain.errors.internal import ProgrammingError
 from jumpedia.domain.sentinels.default import CTX_DEFAULT
-from jumpedia.interfaces.shared.message.formatting import (
+from jumpedia.interfaces.discord.msg.formatting import (
     F,
     FormatArgsEmpty,
     FormatArgsTypeName,

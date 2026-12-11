@@ -12,7 +12,7 @@ from jumpedia.domain.errors.business import (
     NoLinesInFile,
 )
 from jumpedia.domain.value_objects.string import Str
-from jumpedia.interfaces.shared.bindings import attachment
+from jumpedia.interfaces.discord.bindings import attachment
 from jumpedia.interfaces.shared.dsls.core.errors.base import DslError
 from jumpedia.services.dtos.bulk import BulkLine
 

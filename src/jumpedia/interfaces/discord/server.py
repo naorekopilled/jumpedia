@@ -4,9 +4,9 @@ from jumpedia.domain.enums.concept import Concept
 from jumpedia.domain.value_objects.community import CommunityNameStr
 from jumpedia.interfaces.discord import ctx
 from jumpedia.interfaces.discord.base import BaseDiscordInterface
-from jumpedia.interfaces.shared.command import groups
-from jumpedia.interfaces.shared.message import messages
-from jumpedia.interfaces.shared.message.formatting import F
+from jumpedia.interfaces.discord.command import groups
+from jumpedia.interfaces.discord.msg import messages
+from jumpedia.interfaces.discord.msg.formatting import F
 
 
 class ServerDiscordInterface(

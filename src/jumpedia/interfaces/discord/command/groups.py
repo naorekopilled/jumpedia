@@ -1,7 +1,7 @@
 from discord import app_commands
 
 from jumpedia.domain.enums.concept import Concept
-from jumpedia.interfaces.shared.message.formatting import FormattableForms
+from jumpedia.interfaces.discord.msg.formatting import FormattableForms
 
 
 def concept_to_command_group_name(concept: Concept, *, plural: bool) -> str:

@@ -10,17 +10,17 @@ from jumpedia.domain.sentinels.default import CTX_DEFAULT
 from jumpedia.domain.value_objects.field_slot import FieldSlotStr
 from jumpedia.domain.value_objects.list import ListNameStr
 from jumpedia.infrastructure.utils import expr
+from jumpedia.interfaces.discord import bindings as discord_bindings
 from jumpedia.interfaces.discord import ctx
 from jumpedia.interfaces.discord.base import BaseDiscordInterface
+from jumpedia.interfaces.discord.command import groups
+from jumpedia.interfaces.discord.msg import formatting, messages
+from jumpedia.interfaces.discord.msg.formatting import F
 from jumpedia.interfaces.shared import bindings
-from jumpedia.interfaces.shared.bindings import user_data
-from jumpedia.interfaces.shared.command import groups
 from jumpedia.interfaces.shared.enums.edit_mode import (
     AliasEditModeInterfaceEnum,
     FieldMappingEditModeInterfaceEnum,
 )
-from jumpedia.interfaces.shared.message import formatting, messages
-from jumpedia.interfaces.shared.message.formatting import F
 
 
 class TaskDiscordInterface(
@@ -166,7 +166,7 @@ class TaskDiscordInterface(
         list_name: str | None = None,
     ) -> None:
         info = ctx.services.member_task_query.get_info(
-            user_data.user_data(user),
+            discord_bindings.user.user_data(user),
             CTX_DEFAULT,
             CTX_DEFAULT if list_name is None else ListNameStr(list_name),
             FieldSlotStr(task_name_or_alias),
@@ -192,7 +192,7 @@ class TaskDiscordInterface(
         list_name: str | None = None,
     ) -> None:
         member, task = ctx.services.member_task.give_to_user(
-            user_data.user_data(user),
+            discord_bindings.user.user_data(user),
             CTX_DEFAULT,
             CTX_DEFAULT if list_name is None else ListNameStr(list_name),
             FieldSlotStr(task_name_or_alias),
@@ -215,7 +215,7 @@ class TaskDiscordInterface(
         list_name: str | None = None,
     ) -> None:
         member, task = ctx.services.member_task.take_from_user(
-            user_data.user_data(user),
+            discord_bindings.user.user_data(user),
             CTX_DEFAULT,
             CTX_DEFAULT if list_name is None else ListNameStr(list_name),
             FieldSlotStr(task_name_or_alias),
@@ -239,7 +239,7 @@ class TaskDiscordInterface(
         list_name: str | None = None,
     ) -> None:
         member, task = ctx.services.member_task.edit_member_field_mapping(
-            user_data.user_data(user),
+            discord_bindings.user.user_data(user),
             CTX_DEFAULT,
             CTX_DEFAULT if list_name is None else ListNameStr(list_name),
             FieldSlotStr(task_name_or_alias),
@@ -268,21 +268,21 @@ class TaskDiscordInterface(
         aliases_dsl_sequence_file: discord.Attachment,
         field_mapping_dsl_file: discord.Attachment,
     ) -> None:
-        task_names = await bindings.bulk.column(
+        task_names = await discord_bindings.bulk.column(
             *expr.expr_eval(t"{task_name_file}"), FieldSlotStr
         )
-        lines = bindings.bulk.rows(
+        lines = discord_bindings.bulk.rows(
             task_names,
-            await bindings.bulk.column(
+            await discord_bindings.bulk.column(
                 *expr.expr_eval(t"{list_name_file}"), ListNameStr, task_names
             ),
-            await bindings.bulk.column(
+            await discord_bindings.bulk.column(
                 *expr.expr_eval(t"{aliases_dsl_sequence_file}"),
                 # An empty line means no aliases, like "_".
                 lambda line: bindings.sequence.task_aliases(line) if line else (),
                 task_names,
             ),
-            await bindings.bulk.column(
+            await discord_bindings.bulk.column(
                 *expr.expr_eval(t"{field_mapping_dsl_file}"),
                 bindings.mapping.field_mapping,
                 task_names,
@@ -311,15 +311,15 @@ class TaskDiscordInterface(
         new_task_name_file: discord.Attachment,
         list_name_file: discord.Attachment,
     ) -> None:
-        task_names = await bindings.bulk.column(
+        task_names = await discord_bindings.bulk.column(
             *expr.expr_eval(t"{task_name_file}"), FieldSlotStr
         )
-        lines = bindings.bulk.rows(
+        lines = discord_bindings.bulk.rows(
             task_names,
-            await bindings.bulk.column(
+            await discord_bindings.bulk.column(
                 *expr.expr_eval(t"{new_task_name_file}"), FieldSlotStr, task_names
             ),
-            await bindings.bulk.column(
+            await discord_bindings.bulk.column(
                 *expr.expr_eval(t"{list_name_file}"), ListNameStr, task_names
             ),
         )
@@ -347,17 +347,17 @@ class TaskDiscordInterface(
         list_name_file: discord.Attachment,
         edit_mode: AliasEditModeInterfaceEnum,
     ) -> None:
-        task_names = await bindings.bulk.column(
+        task_names = await discord_bindings.bulk.column(
             *expr.expr_eval(t"{task_name_file}"), FieldSlotStr
         )
-        lines = bindings.bulk.rows(
+        lines = discord_bindings.bulk.rows(
             task_names,
-            await bindings.bulk.column(
+            await discord_bindings.bulk.column(
                 *expr.expr_eval(t"{new_aliases_dsl_sequence_file}"),
                 bindings.sequence.task_aliases,
                 task_names,
             ),
-            await bindings.bulk.column(
+            await discord_bindings.bulk.column(
                 *expr.expr_eval(t"{list_name_file}"), ListNameStr, task_names
             ),
         )
@@ -387,15 +387,15 @@ class TaskDiscordInterface(
         new_field_mapping_dsl_file: discord.Attachment,
         edit_mode: FieldMappingEditModeInterfaceEnum,
     ) -> None:
-        task_names = await bindings.bulk.column(
+        task_names = await discord_bindings.bulk.column(
             *expr.expr_eval(t"{task_name_file}"), FieldSlotStr
         )
-        lines = bindings.bulk.rows(
+        lines = discord_bindings.bulk.rows(
             task_names,
-            await bindings.bulk.column(
+            await discord_bindings.bulk.column(
                 *expr.expr_eval(t"{list_name_file}"), ListNameStr, task_names
             ),
-            await bindings.bulk.column(
+            await discord_bindings.bulk.column(
                 *expr.expr_eval(t"{new_field_mapping_dsl_file}"),
                 bindings.mapping.field_mapping,
                 task_names,
@@ -427,12 +427,12 @@ class TaskDiscordInterface(
         user: discord.User | None = None,
         list_name_file: discord.Attachment | None = None,
     ) -> None:
-        task_syns = await bindings.bulk.column(
+        task_syns = await discord_bindings.bulk.column(
             *expr.expr_eval(t"{task_name_or_alias_file}"), FieldSlotStr
         )
-        lines = bindings.bulk.rows(
+        lines = discord_bindings.bulk.rows(
             task_syns,
-            await bindings.bulk.optional_column(
+            await discord_bindings.bulk.optional_column(
                 *expr.expr_eval(t"{user_field_mapping_dsl_file}"),
                 bindings.mapping.field_mapping,
                 bindings.mapping.field_mapping(None),
@@ -444,7 +444,7 @@ class TaskDiscordInterface(
         await _run_bulk(
             ctx,
             lambda: ctx.services.member_task_prepare.bulk_give_to_user(
-                user_data.user_data(user), CTX_DEFAULT, lines
+                discord_bindings.user.user_data(user), CTX_DEFAULT, lines
             ),
             lambda prepared: ctx.services.member_task.bulk_give_to_user(prepared[0]),
             lambda _: (
@@ -465,17 +465,17 @@ class TaskDiscordInterface(
         user: discord.User | None = None,
         list_name_file: discord.Attachment | None = None,
     ) -> None:
-        task_syns = await bindings.bulk.column(
+        task_syns = await discord_bindings.bulk.column(
             *expr.expr_eval(t"{task_name_or_alias_file}"), FieldSlotStr
         )
-        lines = bindings.bulk.rows(
+        lines = discord_bindings.bulk.rows(
             task_syns, await _list_name_column(list_name_file, task_syns)
         )
 
         await _run_bulk(
             ctx,
             lambda: ctx.services.member_task_prepare.bulk_take_from_user(
-                user_data.user_data(user), CTX_DEFAULT, lines
+                discord_bindings.user.user_data(user), CTX_DEFAULT, lines
             ),
             lambda prepared: ctx.services.member_task.bulk_take_from_user(prepared[0]),
             lambda _: (
@@ -498,12 +498,12 @@ class TaskDiscordInterface(
         user: discord.User | None = None,
         list_name_file: discord.Attachment | None = None,
     ) -> None:
-        task_syns = await bindings.bulk.column(
+        task_syns = await discord_bindings.bulk.column(
             *expr.expr_eval(t"{task_name_or_alias_file}"), FieldSlotStr
         )
-        lines = bindings.bulk.rows(
+        lines = discord_bindings.bulk.rows(
             task_syns,
-            await bindings.bulk.column(
+            await discord_bindings.bulk.column(
                 *expr.expr_eval(t"{new_user_field_mapping_file}"),
                 bindings.mapping.field_mapping,
                 task_syns,
@@ -514,7 +514,7 @@ class TaskDiscordInterface(
         await _run_bulk(
             ctx,
             lambda: ctx.services.member_task_prepare.bulk_edit_member_field_mapping(
-                user_data.user_data(user),
+                discord_bindings.user.user_data(user),
                 CTX_DEFAULT,
                 FieldMappingEditMode(edit_mode.value),
                 lines,
@@ -579,7 +579,7 @@ class TasksDiscordInterface(
         list_name: str | None = None,
     ) -> None:
         summaries = ctx.services.member_task_query.get_summaries(
-            user_data.user_data(user),
+            discord_bindings.user.user_data(user),
             CTX_DEFAULT,
             CTX_DEFAULT if list_name is None else ListNameStr(list_name),
             bindings.filter.filter(filter_dsl),
@@ -610,7 +610,7 @@ class TasksDiscordInterface(
         list_name: str | None = None,
     ) -> None:
         summaries = ctx.services.member_task_query.get_summaries_missing(
-            user_data.user_data(user),
+            discord_bindings.user.user_data(user),
             CTX_DEFAULT,
             CTX_DEFAULT if list_name is None else ListNameStr(list_name),
             bindings.filter.filter(filter_dsl),
@@ -632,11 +632,11 @@ class TasksDiscordInterface(
 
 async def _list_name_column(
     list_name_file: discord.Attachment | None,
-    like: bindings.bulk.Column[t.Any],
-) -> bindings.bulk.Column[ListNameStr | CTX_DEFAULT]:
+    like: discord_bindings.bulk.Column[t.Any],
+) -> discord_bindings.bulk.Column[ListNameStr | CTX_DEFAULT]:
     """Like the optional list_name option, the selected or default list without it."""
 
-    return await bindings.bulk.optional_column(
+    return await discord_bindings.bulk.optional_column(
         *expr.expr_eval(t"{list_name_file}"), ListNameStr, CTX_DEFAULT, like
     )
 

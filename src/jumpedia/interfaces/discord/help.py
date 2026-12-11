@@ -1,4 +1,3 @@
-
 import discord
 from discord import app_commands
 
@@ -7,8 +6,8 @@ from jumpedia.domain.value_objects.string import Str
 from jumpedia.infrastructure import dc
 from jumpedia.interfaces.discord import ctx
 from jumpedia.interfaces.discord.base import BaseDiscordInterface
-from jumpedia.interfaces.shared.message import messages
-from jumpedia.interfaces.shared.message.formatting import F
+from jumpedia.interfaces.discord.msg import messages
+from jumpedia.interfaces.discord.msg.formatting import F
 lazy from jumpedia.interfaces import PLURAL_TO_SINGULAR
 
 

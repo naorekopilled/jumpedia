@@ -1,13 +1,13 @@
 from dataclasses import dataclass
 
 from jumpedia.domain.entities.base import BaseEntity
-from jumpedia.domain.typing.member import MemberID
+from jumpedia.domain.typing.user import UserID
 
 
 @dataclass(frozen=True, slots=True)
-class ApiKeyEntity(BaseEntity[MemberID]):
+class ApiKeyEntity(BaseEntity[UserID]):
     key_hash: bytes
 
     @property
-    def user_id(self) -> MemberID:
+    def user_id(self) -> UserID:
         return self.key[0]
