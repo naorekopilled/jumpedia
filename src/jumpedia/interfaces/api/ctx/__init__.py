@@ -1,11 +1,21 @@
+import enum
+import functools
+import typing as t
 from dataclasses import dataclass
 
+from fastapi import Depends
+from fastapi.requests import Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+import jumpedia.db.session
 from jumpedia.domain.errors.business import (
     InvalidApiKey,
 )
+from jumpedia.domain.typing.api_key import ApiKeyString
 from jumpedia.domain.value_objects.api_key import NakedApiKey
+from jumpedia.interfaces.api.base import BaseApiInterface
+from jumpedia.interfaces.api.ctx.http_method import HttpMethod
 from jumpedia.interfaces.api.ctx.services import ApiInterfaceServices
 from jumpedia.repositories.api_key import ApiKeyRepository
 from jumpedia.repositories.attribute import AttributeRepository
@@ -46,7 +56,6 @@ from jumpedia.services.internal.field_mapping import (
 )
 from jumpedia.services.internal.permission import (
     PermissionService,
-    ServerPermissionService,
 )
 from jumpedia.services.internal.slot_type import SlotTypeService
 from jumpedia.services.internal.strs import StrsService
@@ -118,7 +127,6 @@ def _create_api_interfaces_services_object(
 
     member_existence_service = MemberExistenceService(member_repository)
     permission_service = PermissionService()
-    server_permission_service = ServerPermissionService()
 
     member_access_service = MemberAccessService(
         ctx,
@@ -318,3 +326,61 @@ def _create_api_interfaces_services_object(
         task_query=task_query_service,
         user=user_service,
     )
+
+
+type FuncIn[T, **P] = t.Callable[
+    t.Concatenate[T, ApiInterfaceContext, P],
+    t.Coroutine[t.Any, t.Any, t.Any],
+]
+
+type FuncOut[T, **P] = t.Callable[
+    t.Concatenate[T, Request, HTTPAuthorizationCredentials, P],
+    t.Coroutine[t.Any, t.Any, t.Any],
+]
+
+
+security = HTTPBearer()
+
+
+def with_route_and_context[T: BaseApiInterface, **P](
+    path: str,
+    *,
+    method: HttpMethod,
+    **route_kwargs: t.Any,
+) -> t.Callable[
+    [FuncIn[T, P]],
+    FuncOut[T, P],
+]:
+    def decorator(
+        func: FuncIn[T, P],
+    ) -> FuncOut[T, P]:
+        @functools.wraps(func)
+        async def wrapper(
+            self: T,
+            request: Request,
+            credentials: t.Annotated[
+                HTTPAuthorizationCredentials,
+                Depends(security),
+            ],
+            *args: P.args,
+            **kwargs: P.kwargs,
+        ) -> t.Any:
+            with jumpedia.db.session.get_session() as session:
+                try:
+                    ctx = ApiInterfaceContext(
+                        _create_api_interfaces_services_object(
+                            session,
+                            NakedApiKey(ApiKeyString(credentials.credentials)),
+                        ),
+                        session,
+                    )
+
+                    return await func(self, ctx, *args, **kwargs)
+                except ...:
+                    raise ...
+
+        wrapper.__api_route__ = (path, method, route_kwargs)  # ty: ignore[missing-attribute]
+
+        return wrapper
+
+    return decorator

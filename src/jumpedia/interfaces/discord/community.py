@@ -36,9 +36,9 @@ class CommunityDiscordInterface(
             CTX_DEFAULT if community_name is None else CommunityNameStr(community_name)
         )
 
-        data: dict[str, tuple[str, ...]] = {
+        data = {
             "Name": (str(info.community.name),),
-            "Created": (str(info.community.created_at),),
+            "Created At": (str(info.community.created_at),),
             "Owner": tuple(
                 str(user_member.user.name)
                 for user_member in info.members
@@ -54,11 +54,9 @@ class CommunityDiscordInterface(
             "Total Task Count": (str(info.total_task_count),),
         }
 
-        data |= {
-            "Limit - " + name.replace("_", " ").title(): (str(value),)
-            for name, value in asdict(info.community.limits).items()
-            if isinstance(value, int)
-        }
+        for name, value in asdict(info.community.limits).items():
+            if isinstance(value, int):
+                data["Limit - " + name.replace("_", " ").title()] = (str(value),)
 
         await messages.object_info(ctx.interaction, info.community, data)
 
