@@ -1,5 +1,10 @@
+import asyncio
 import logging
 import textwrap
+
+from jumpedia.dc.core.bot import JumpediaBot
+from jumpedia.shared.infrastructure.env import ENV
+from jumpedia.shared.infrastructure.repository.db import session
 
 
 def _setup_logging() -> logging.Logger:
@@ -25,16 +30,18 @@ def main() -> None:
 
     logger = _setup_logging()
 
-    import jumpedia.db.session
-    from jumpedia.infrastructure.dc import JumpediaBot
-    from jumpedia.infrastructure.env import ENV
-
     logger.info("Initializing Database...")
-    jumpedia.db.session.init_db()
 
-    bot = JumpediaBot()
-    bot.run(ENV["DISCORD_TOKEN"])
+    session.init_db()
 
+    asyncio.run(start())
+
+async def start():
+    async with JumpediaBot() as bot: 
+        await asyncio.gather(
+            bot.start(ENV["DISCORD_TOKEN"]),
+            # api comes here
+        )
 
 if __name__ == "__main__":
     main()
