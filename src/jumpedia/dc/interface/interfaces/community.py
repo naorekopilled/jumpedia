@@ -4,17 +4,20 @@ from dataclasses import asdict
 import discord
 from discord import app_commands
 
+from jumpedia.dc.interface import bindings as discord_bindings
+from jumpedia.dc.interface import ctx
+from jumpedia.dc.interface.command import groups
+from jumpedia.dc.interface.interfaces.attribute import ListNameStr
+from jumpedia.dc.interface.interfaces.base import BaseInterface
+from jumpedia.dc.interface.msg import messages
+from jumpedia.dc.interface.msg.formatting import F
 from jumpedia.shared.domain.enums.concept import Concept
 from jumpedia.shared.domain.enums.rank import CommunityRank
 from jumpedia.shared.domain.sentinels.default import CTX_DEFAULT
-from jumpedia.shared.domain.value_objects.community import CommunityLimits, CommunityNameStr
-from jumpedia.dc.interface import bindings as discord_bindings
-from jumpedia.dc.interface import ctx
-from jumpedia.dc.interface.interfaces.attribute import ListNameStr
-from jumpedia.dc.interface.interfaces.base import BaseInterface
-from jumpedia.dc.interface.command import groups
-from jumpedia.dc.interface.msg import messages
-from jumpedia.dc.interface.msg.formatting import F
+from jumpedia.shared.domain.value_objects.community import (
+    CommunityLimits,
+    CommunityNameStr,
+)
 
 _DEFAULT_LIMITS: t.Final[CommunityLimits] = CommunityLimits.DEFAULT
 

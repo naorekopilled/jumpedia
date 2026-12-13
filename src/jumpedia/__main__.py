@@ -37,7 +37,7 @@ def main() -> None:
     asyncio.run(start())
 
 async def start():
-    async with JumpediaBot() as bot: 
+    async with JumpediaBot.INSTANCE as bot: 
         await asyncio.gather(
             bot.start(ENV["DISCORD_TOKEN"]),
             # api comes here

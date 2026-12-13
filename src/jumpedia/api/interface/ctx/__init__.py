@@ -94,9 +94,10 @@ type FuncOut[T, **P] = t.Callable[
 
 security = HTTPBearer()
 
+FROM_MEHOD_NAME = sentinel("FROM_MEHOD_NAME")
 
 def with_route_and_context[T: BaseInterface, **P](
-    path: str,
+    path: str | FROM_MEHOD_NAME = FROM_MEHOD_NAME,
     *,
     method: HttpMethod,
     **route_kwargs: t.Any,

@@ -3,6 +3,12 @@ from string.templatelib import Template
 import discord
 from discord import app_commands
 
+from jumpedia.dc.interface import bindings, ctx
+from jumpedia.dc.interface import bindings as discord_bindings
+from jumpedia.dc.interface.command import groups
+from jumpedia.dc.interface.interfaces.base import BaseInterface
+from jumpedia.dc.interface.msg import messages
+from jumpedia.dc.interface.msg.formatting import F
 from jumpedia.shared.domain.enums.attribute import AttributeSlotType, AttributeType
 from jumpedia.shared.domain.enums.concept import Concept
 from jumpedia.shared.domain.enums.edit_mode import AliasEditMode, CollectionEditMode
@@ -14,13 +20,6 @@ from jumpedia.shared.domain.value_objects.attribute import (
     AttributeSynStr,
 )
 from jumpedia.shared.domain.value_objects.list import ListNameStr
-from jumpedia.dc.interface import bindings as discord_bindings
-from jumpedia.dc.interface import ctx
-from jumpedia.dc.interface.interfaces.base import BaseInterface
-from jumpedia.dc.interface.command import groups
-from jumpedia.dc.interface.msg import messages
-from jumpedia.dc.interface.msg.formatting import F
-from jumpedia.shared.interface import bindings
 from jumpedia.shared.interface.enums.attribute import AttributeTypeInterfaceEnum
 from jumpedia.shared.interface.enums.edit_mode import (
     AliasEditModeInterfaceEnum,

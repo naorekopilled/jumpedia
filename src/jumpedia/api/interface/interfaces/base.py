@@ -3,8 +3,9 @@ import typing as t
 
 from fastapi import APIRouter
 
-from jumpedia.shared.domain.errors.internal import ProgrammingError
+from jumpedia.api.interface.ctx import FROM_MEHOD_NAME
 from jumpedia.api.interface.ctx.http_method import HttpMethod
+from jumpedia.shared.domain.errors.internal import ProgrammingError
 
 
 class BaseInterface:
@@ -31,14 +32,19 @@ class BaseInterface:
         for name, method in inspect.getmembers(
             type(self), predicate=inspect.isfunction
         ):
-            route: tuple[str, HttpMethod, dict[str, t.Any]] | None = getattr(
-                method, "__api_route__", None
+            route: tuple[str | FROM_MEHOD_NAME, HttpMethod, dict[str, t.Any]] | None = (
+                getattr(method, "__api_route__", None)
             )
 
             if route is None:
                 continue
 
             path, http_method, kwargs = route
+
+            if path is FROM_MEHOD_NAME:
+                path = "/" + method.__name__
+            else:
+                path = f"/{path.lstrip('/')}"
 
             self.router.add_api_route(
                 path,

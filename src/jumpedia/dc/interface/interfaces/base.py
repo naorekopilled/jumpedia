@@ -19,7 +19,7 @@ class InterfaceMeta(commands.CogMeta):
         cls = super().__new__(
             mcls, name, bases, namespace, group_name=command_group_name, **kwargs
         )
-        cls.singular = singular
+        cls.singular = singular  # ty: ignore[missing-attribute]
 
         return cls
 
@@ -28,7 +28,7 @@ class BaseInterface(
     commands.GroupCog, metaclass=InterfaceMeta, command_group_name="base"
 ):
     singular: t.ClassVar[BaseInterface | None]
-    
+
     def __init__(self, bot: commands.Bot) -> None:
         super().__init__()
         self.bot = bot

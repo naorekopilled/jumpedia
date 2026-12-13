@@ -1,5 +1,7 @@
 import logging
+import sys
 import typing as t
+
 import discord
 from discord.ext import commands
 
@@ -8,23 +10,20 @@ from jumpedia.dc.interface.interfaces.base import BaseInterface
 logger = logging.getLogger(__name__)
 
 
-class _JumpediaBotMeta(type):
-    _instances: t.ClassVar[dict[_JumpediaBotMeta, t.Any]] = {}
+class JumpediaBot(commands.Bot):
+    _instance: t.ClassVar[t.Self | None] = None
 
-    def __call__(self, *args, **kwargs):
-        if self not in self._instances:
-            self._instances[self] = super().__call__(
-                *args, **kwargs
-            )
-        return self._instances[self]
+    def __new__(cls) -> t.Self:
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cls._instance
 
-    @property
-    def instance(self) -> JumpediaBot:
-        return self._instances[self]
-
-
-class JumpediaBot(commands.Bot, metaclass=_JumpediaBotMeta):
     def __init__(self) -> None:
+        if getattr(self, "_initialized", False):
+            return
+
+        self._initialized = True
+
         intents = discord.Intents.default()
 
         super().__init__(
@@ -34,13 +33,12 @@ class JumpediaBot(commands.Bot, metaclass=_JumpediaBotMeta):
 
     async def setup_hook(self) -> None:
         logger.info("Loading interfaces...")
-        
+
         for cog_cls in BaseInterface.__subclasses__():
             logger.info(f"Loading interface {cog_cls.__name__}...")
             await self.add_cog(cog_cls(self))
-    
+
         logger.info("All interfaces loaded!")
-    
 
     async def on_ready(self) -> None:
         await self.tree.sync()
@@ -51,6 +49,6 @@ class JumpediaBot(commands.Bot, metaclass=_JumpediaBotMeta):
 
         if self.user is None:
             logger.critical("Not logged in!")
-            exit()
+            sys.exit()
 
         logger.info(f"Logged in as {self.user} ({self.user.id})")

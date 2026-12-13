@@ -1,6 +1,12 @@
 import typing as t
 from dataclasses import dataclass
 
+from jumpedia.dc.service.dtos.community import (
+    CommunityInfo,
+    CommunitySummary,
+    PreparedDeleteCommunity,
+)
+from jumpedia.dc.service.dtos.member import MemberCreationData
 from jumpedia.shared.domain.entities.community import CommunityEntity
 from jumpedia.shared.domain.entities.list import ListEntity
 from jumpedia.shared.domain.enums.rank import CommunityRank, MetaRank
@@ -9,28 +15,40 @@ from jumpedia.shared.domain.errors.business import (
     SynAlreadyTaken,
 )
 from jumpedia.shared.domain.sentinels.default import CTX_DEFAULT
-from jumpedia.shared.domain.value_objects.community import CommunityLimits, CommunityNameStr
+from jumpedia.shared.domain.value_objects.community import (
+    CommunityLimits,
+    CommunityNameStr,
+)
 from jumpedia.shared.domain.value_objects.list import ListNameStr
 from jumpedia.shared.domain.value_objects.member import SameUserAndMember
-from jumpedia.dc.service.dtos.community import (
-    CommunityInfo,
-    CommunitySummary,
-    PreparedDeleteCommunity,
-)
-from jumpedia.dc.service.dtos.member import MemberCreationData
-from jumpedia.shared.service.ctx.protocols import GenericServiceContextT
-from jumpedia.shared.service.ctx.types import AnyServiceContextT, GenericCommunityLookupT, NoDefaultGenericListLookupT, NoDefaultGenericUserLookupT
 from jumpedia.shared.infrastructure.repository.dtos.community import CommunityInsert
+from jumpedia.shared.service.ctx.protocols import GenericServiceContextT
+from jumpedia.shared.service.ctx.types import (
+    AnyServiceContextT,
+    GenericCommunityLookupT,
+    NoDefaultGenericListLookupT,
+    NoDefaultGenericUserLookupT,
+)
 lazy from jumpedia.dc.service.services.internal.permission import (
     PermissionService,
 )
 lazy from jumpedia.dc.service.services.list import ListService
 lazy from jumpedia.dc.service.services.member import MemberExistenceService
-lazy from jumpedia.shared.infrastructure.repository.repositories.community import CommunityRepository
-lazy from jumpedia.shared.infrastructure.repository.repositories.list import ListRepository
-lazy from jumpedia.shared.infrastructure.repository.repositories.member import MemberRepository
-lazy from jumpedia.shared.infrastructure.repository.repositories.server import ServerRepository
-lazy from jumpedia.shared.infrastructure.repository.repositories.task import TaskRepository
+lazy from jumpedia.shared.infrastructure.repository.repositories.community import (
+    CommunityRepository,
+)
+lazy from jumpedia.shared.infrastructure.repository.repositories.list import (
+    ListRepository,
+)
+lazy from jumpedia.shared.infrastructure.repository.repositories.member import (
+    MemberRepository,
+)
+lazy from jumpedia.shared.infrastructure.repository.repositories.server import (
+    ServerRepository,
+)
+lazy from jumpedia.shared.infrastructure.repository.repositories.task import (
+    TaskRepository,
+)
 
 
 @dataclass(frozen=True, slots=True, eq=False)

@@ -1,19 +1,19 @@
 import discord
 from discord import app_commands
 
-from jumpedia.shared.domain.errors.business import UnknownCommand
-from jumpedia.shared.domain.value_objects.string import Str
-from jumpedia.shared.infrastructure import dc
+from jumpedia.dc.core.bot import JumpediaBot
 from jumpedia.dc.interface import ctx
 from jumpedia.dc.interface.interfaces.base import BaseInterface
 from jumpedia.dc.interface.msg import messages
 from jumpedia.dc.interface.msg.formatting import F
-import typing as t
+from jumpedia.shared.domain.errors.business import UnknownCommand
+from jumpedia.shared.domain.value_objects.string import Str
+
 
 def get_commands() -> frozenset[str]:
     return frozenset(
         (cmd.qualified_name.lower())
-        for cmd in dc.JumpediaBot.instance.tree.walk_commands()
+        for cmd in JumpediaBot().tree.walk_commands()
         if not isinstance(cmd, app_commands.Group)
     )
 
