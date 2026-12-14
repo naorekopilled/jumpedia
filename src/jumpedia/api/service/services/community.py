@@ -1,3 +1,4 @@
+from jumpedia.api.service.ctx import ServiceContext
 from dataclasses import dataclass
 
 from jumpedia.shared.domain.entities.community import CommunityEntity
@@ -7,6 +8,13 @@ from jumpedia.shared.service.ctx.protocols import (
 )
 from jumpedia.shared.infrastructure.repository.repositories.community import CommunityRepository
 
+@dataclass(frozen=True, slots=True, eq=False)
+class CommunityService:
+    _ctx: ServiceContext
+
+    _community_repository: CommunityRepository
+
+    def create(self, )
 
 @dataclass(frozen=True, slots=True, eq=False)
 class CommunityQueryService[

@@ -6,8 +6,8 @@ from fastapi import Query, Body
 from jumpedia.api.interface import ctx
 from jumpedia.api.interface.ctx.http_method import HttpMethod
 from jumpedia.api.interface.interfaces.base import BaseInterface
-from jumpedia.api.interface.serialize.convert.community import community_entity_to_dict
-from jumpedia.api.interface.serialize.typing.community import CommunityEntityDictT
+from jumpedia.api.interface.serialize.community import community_entity_to_dict
+from jumpedia.api.interface.schemas.responses.community import CommunityEntityDictT
 from jumpedia.shared.domain.typing.community import CommunityID
 
 
@@ -27,4 +27,5 @@ class CommunityInterface(BaseInterface, prefix="/community", tags=["Community"])
         self,
         ctx: ctx.InterfaceContext,
         data: t.Annotated[CommunityCreateRequestT, Body()],
-    )
+    ) -> CommunityEntityDictT:
+        ctx.services.community

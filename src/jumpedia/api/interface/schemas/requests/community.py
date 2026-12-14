@@ -13,5 +13,3 @@ class CommunityCreateRequestT(t.TypedDict):
     field_slot_count_max: t.NotRequired[int]
     collection_entry_count_max: t.NotRequired[int]
     collection_entry_alias_count_max: t.NotRequired[int]
-
-
