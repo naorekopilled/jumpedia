@@ -1,0 +1,17 @@
+
+{
+    "[python]": {
+        "editor.defaultFormatter": "charliermarsh.ruff",
+        "editor.formatOnSave": true,
+        "editor.codeActionsOnSave": {
+            "source.fixAll.ruff": "explicit",
+            "source.organizeImports.ruff": "explicit"
+        }
+    },
+
+    "ty.completions.autoImport": true,
+    "ty.diagnosticMode": "workspace",
+
+    "ruff.enable": true,
+    "ruff.organizeImports": true,
+}
